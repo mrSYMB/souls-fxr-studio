@@ -1,8 +1,21 @@
 # Souls FXR Studio
 
+[English](README.md) | **Русский**
+
 Открытая студия (Desktop / Web / CLI) для работы с эффектами **FXR** игр FromSoftware: чистый Python-транслятор **Bloodborne FXR2 → Dark Souls III FXR3**, **3D-превьюер шейдеров**, **Dashboard** (Recolor / Scale / Rate of Time / Replace Resources), **2D-граф узлов**, **lossless FXR JSON редактор** и **WebSocket live-reload**.
 
 > Бинарная карта полей и формулы шейдеров основаны на открытом атласе [bloodborne-ds3-fxr-atlas](https://github.com/mrSYMB/bloodborne-ds3-fxr-atlas) (`fxr_schema.json` встроен).
+
+## Скриншоты
+
+### Dashboard и 3D-превью
+![Dashboard и 3D-превью](docs/screenshots/01_dashboard.png)
+
+### 2D Structure View (граф узлов)
+![2D Structure View](docs/screenshots/02_structure_graph.png)
+
+### Инспектор слоя и Atlas Spec
+![Инспектор слоя и Atlas Spec](docs/screenshots/03_layer_inspector.png)
 
 ## Основные возможности
 
