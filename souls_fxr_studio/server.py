@@ -201,8 +201,13 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
         rot = [_extract_bb_arg_val(tr_args[i], 0.0) if i < len(tr_args) else 0.0 for i in range(3, 6)]
 
         ctrl_d = lay.get("ctrl") or {}
-        ctrl_args = ctrl_d.get("args") or []
-        interval = _extract_bb_arg_val(ctrl_args[0], 1.0) if ctrl_args else 1.0
+        if "interval" in ctrl_d:
+            interval = float(ctrl_d.get("interval", 1.0))
+            max_concurrent = int(ctrl_d.get("max_concurrent", -1))
+        else:
+            ctrl_args = ctrl_d.get("args") or []
+            interval = _extract_bb_arg_val(ctrl_args[0], 1.0) if ctrl_args else 1.0
+            max_concurrent = -1
 
         mov_d = lay.get("movement") or {}
         mov_args = mov_d.get("args") or []
@@ -435,8 +440,20 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
                 "priority": int(_extract_bb_arg_val(args[39], 100)) if len(args) > 39 else 100,
             }
 
+        is_sound = (app_aid == 75) or (lay.get("node_kind") == "sound")
+        is_single = (
+            lay.get("node_kind") in ("single", "spawner_child")
+            or app_aid in (59, 61, 43, 24, 75, 10000, 10003)
+        )
         eff_life = abs(life) if abs(life) > 0.05 else 2.0
-        rate = min(20, max(1, round(eff_life / max(0.08, interval)))) if interval > 0 else 1
+        if is_single and abs(life) <= 1.05 and color_curve and color_curve[-1]["t"] > 0.05:
+            eff_life = float(color_curve[-1]["t"])
+        if is_single:
+            rate = 0.0
+            max_count = 1
+        else:
+            rate = round(1.0 / max(0.016667, interval), 3) if interval > 0 else 1.0
+            max_count = max_concurrent if max_concurrent > 0 else -1
 
         tex1_ds3 = tex1
         tex2_ds3 = tex2
@@ -447,6 +464,9 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
             "app_aid": app_aid,
             "bb_aid": app_aid,
             "is_light": is_light,
+            "is_sound": is_sound,
+            "is_single": is_single,
+            "max_count": max_count,
             "light": light_info,
             "bm": bm,
             "blend_name": BLEND_NAMES.get(bm, f"BM({bm})"),
@@ -686,22 +706,36 @@ def _parse_ds3_layers(root: ET.Element) -> list[dict[str, Any]]:
                 pos, rot = af1[:3], af1[3:6]
 
         rate, life, speed_131 = 1.0, 2.0, 0.0
+        max_count = -1
+        is_single = False
         if "131" in acts:
             sp1 = acts["131"].findall("Properties1/FFXProperty")
             if sp1:
                 speed_131, _ = _read_prop_scalar(sp1[0], 0.0)
         if "300" in acts:
+            af1_300 = [float(v.attrib.get("Value", "0")) for v in acts["300"].findall("Fields1/FFXField")]
+            if af1_300 and int(af1_300[0]) > 0:
+                max_count = int(af1_300[0])
             cp1 = acts["300"].findall("Properties1/FFXProperty")
             if cp1:
                 iv, _ = _read_prop_scalar(cp1[0], 1.0)
                 if 0.005 < iv < 100.0:
-                    rate = round(1.0 / iv, 2)
+                    rate = round(1.0 / iv, 3)
+        else:
+            is_single = True
+            max_count = 1
         if "129" in acts:
+            lf1 = [float(v.attrib.get("Value", "0")) for v in acts["129"].findall("Fields1/FFXField")]
             lp1 = acts["129"].findall("Properties1/FFXProperty")
+            lv = 2.0
             if lp1:
                 lv, _ = _read_prop_scalar(lp1[0], 2.0)
-                if lv > 0.05:
-                    life = lv
+            if (lf1 and int(lf1[0]) == 1) or lv <= 0.0:
+                is_single = True
+                max_count = 1
+                life = c1_curve[-1]["t"] if (c1_curve and c1_curve[-1]["t"] > 0.05) else 2.0
+            elif lv > 0.05:
+                life = lv
 
         gravity, speed = 0.0, speed_131
         for gaid in ("55", "60", "64", "84", "105"):
@@ -737,6 +771,9 @@ def _parse_ds3_layers(root: ET.Element) -> list[dict[str, Any]]:
             "layer_idx": idx,
             "render_aid": aid,
             "is_light": is_light,
+            "is_sound": (aid == "75"),
+            "is_single": is_single,
+            "max_count": max_count,
             "light": light_info,
             "bm": bm,
             "blend_name": BLEND_NAMES.get(bm, f"BM({bm})"),

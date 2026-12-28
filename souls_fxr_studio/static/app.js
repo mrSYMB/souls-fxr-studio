@@ -229,7 +229,7 @@ class FXRViewport {
 
     const grid = new THREE.GridHelper(6, 12, 0x334155, 0x1e293b);
     this.scene.add(grid);
-    this.scene.add(new THREE.AxesHelper(0.5));
+    this.scene.add(new THREE.AxesHelper(0.2));
     this.scene.add(new THREE.HemisphereLight(0x3a4052, 0x111318, 0.35));
 
     this.fxGroup = new THREE.Group();
@@ -279,9 +279,16 @@ class FXRViewport {
       );
 
       const bbAid = lay.bb_aid ?? lay.app_aid;
+      if (lay.is_sound || bbAid === 75 || lay.render_aid === "75") return;
       const isModel = (isDS3 && lay.render_aid === "605") || (!isDS3 && (bbAid === 108 || bbAid === 61));
       const isDistort = (isDS3 && lay.render_aid === "607") || (!isDS3 && bbAid === 43);
       const isGpu = (isDS3 && (lay.render_aid === "10000" || lay.render_aid === "10003")) || (!isDS3 && (bbAid === 10000 || bbAid === 10003));
+      const emitterEuler = new THREE.Euler(
+        THREE.MathUtils.degToRad(rot[0] || 0),
+        THREE.MathUtils.degToRad(rot[1] || 0),
+        THREE.MathUtils.degToRad(rot[2] || 0),
+        "YXZ"
+      );
       const layerNode = new THREE.Group();
       layerNode.position.set(-(pos[0] || 0), (pos[1] || 0) + 0.35, pos[2] || 0);
       layerNode.rotation.order = "YXZ";
@@ -328,7 +335,9 @@ class FXRViewport {
             new THREE.Vector3(0, 0, 0),
             new THREE.Vector3(off[0] || 0, -(off[1] || 0), -(off[2] || 0)),
           ]);
-          lGroup.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b })));
+          const offsetLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b }));
+          offsetLine.visible = isSelLight;
+          lGroup.add(offsetLine);
         }
 
         layerNode.add(lGroup);
@@ -347,19 +356,86 @@ class FXRViewport {
       }
 
       if (isGpu) {
-        const pts = [];
-        for (let k = 0; k < 48; k++) {
-          pts.push((Math.sin(k * 12.9898) * 0.5), (Math.cos(k * 78.233) * 0.5), (Math.sin(k * 37.719) * 0.5));
+        const gpuTexId = isDS3 ? (lay.tex1 ?? 807) : (lay.tex1_ds3 ?? lay.tex1 ?? 807);
+        const texInfo = getTexture(gpuTexId, 1, 1);
+        const quadGeo = new THREE.PlaneGeometry(1, 1);
+        const isPureWhite = (colArr[0] ?? 1) > 0.95 && (colArr[1] ?? 1) > 0.95 && (colArr[2] ?? 1) > 0.95;
+        const gpuCol = isPureWhite ? new THREE.Color(1.0, 0.72, 0.32) : col.clone();
+        const gpuCount = 24;
+        const gpuLife = Math.max(1.2, Math.min(3.5, lay.life > 0 ? lay.life : 2.2));
+        for (let k = 0; k < gpuCount; k++) {
+          const mat = new THREE.ShaderMaterial({
+            vertexShader: _BB_VS,
+            fragmentShader: _BB_FS,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            depthWrite: false,
+            uniforms: {
+              uTex1: { value: texInfo.tex },
+              uTex2: { value: null },
+              uHasTex1: { value: 1.0 },
+              uHasTex2: { value: 0.0 },
+              uIsBB: { value: isDS3 ? 0.0 : 1.0 },
+              uColor1: { value: gpuCol.clone() },
+              uColor3: { value: new THREE.Color(1, 1, 1) },
+              uAlpha: { value: 0.85 },
+              uRgbMult: { value: 1.2 },
+              uAlphaMult: { value: 1.0 },
+              uBloomColor: { value: gpuCol.clone() },
+              uBloomOn: { value: 1.0 },
+              uTexBlendType: { value: 0.0 },
+              uUv1Offset: { value: new THREE.Vector2(0, 0) },
+              uUv1Scale: { value: new THREE.Vector2(1, 1) },
+              uUv2Offset: { value: new THREE.Vector2(0, 0) },
+              uUv2Scale: { value: new THREE.Vector2(1, 1) },
+            },
+          });
+          const mesh = new THREE.Mesh(quadGeo, mat);
+          mesh.renderOrder = isDS3 ? (100 + i) : 50;
+          layerNode.add(mesh);
+          this.simItems.push({
+            mesh,
+            texInfo,
+            isAdd: true,
+            isGpuSim: true,
+            baseCol: [gpuCol.r, gpuCol.g, gpuCol.b, 1.0],
+            colorCurve: [],
+            baseCol3: [1, 1, 1, 1],
+            color3Curve: [],
+            sxCurve: [],
+            syCurve: [],
+            baseSx: 0.035 + _hash01(i * 19 + k * 7) * 0.025,
+            baseSy: 0.035 + _hash01(i * 19 + k * 7) * 0.025,
+            baseAlpha: 0.85,
+            uv2Offset: [0, 0],
+            uv2Scroll: [0, 0],
+            emitterAid: null,
+            emitterParams: [],
+            emitterEuler,
+            spreadAngle: 0,
+            dirMode: 0,
+            emitInside: 1,
+            phase: k / gpuCount,
+            life: gpuLife,
+            speed: 0.35 + _hash01(k * 23 + 3) * 0.25,
+            gravity: 0,
+            seed: i * 41 + k * 19 + 5,
+            isModel: false,
+            isShader: true,
+          });
         }
-        const pGeo = new THREE.BufferGeometry();
-        pGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-        const pMat = new THREE.PointsMaterial({ color: col, size: 0.05, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
-        layerNode.add(new THREE.Points(pGeo, pMat));
         this.fxGroup.add(layerNode);
         return;
       }
 
-      const count = Math.min(48, Math.max(1, Math.round((lay.rate || 1) * Math.min(lay.life > 0 ? lay.life : 2.0, 5.0))));
+      let count;
+      if (lay.is_single || lay.max_count === 1) {
+        count = 1;
+      } else {
+        const rawCount = Math.round((lay.rate || 1) * Math.min(lay.life > 0 ? lay.life : 2.0, 5.0));
+        const capped = (lay.max_count && lay.max_count > 0) ? Math.min(rawCount, lay.max_count) : rawCount;
+        count = Math.min(48, Math.max(1, capped));
+      }
       const texId = isDS3 ? lay.tex1 : (lay.tex1_ds3 ?? lay.tex1);
       const tex2Id = isDS3 ? lay.tex2 : (lay.tex2_ds3 ?? lay.tex2);
       const gCols = lay.grid_cols || 1;
@@ -370,7 +446,7 @@ class FXRViewport {
       const bloomVal = lay.bloom ?? 0.0;
       const isAddLike = (bm === 4 || bm === 7 || bm === 3 || bm === 5 || (bm === 0 && !isDS3)) ? 1 : 0;
       const orderVal = isDS3
-        ? i * 10
+        ? (isAddLike ? 100 + i : i)
         : Math.round((-(lay.sort_bias ?? 0)) * 100) + isAddLike;
 
       for (let p = 0; p < (isModel ? 1 : count); p++) {
@@ -389,6 +465,7 @@ class FXRViewport {
           const dGeo = new THREE.RingGeometry(0.15 * sx, 0.45 * sx, 20);
           const dMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, wireframe: true, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
           mesh = new THREE.Mesh(dGeo, dMat);
+          mesh.visible = (isDS3 && selectedIdx === i);
         } else {
           texInfo = getTexture(texId ?? 0, gCols, gFrames);
           tex2Info = tex2Id ? getTexture(tex2Id, 1, 1) : tex2Info;
@@ -420,14 +497,12 @@ class FXRViewport {
           mesh.renderOrder = orderVal;
           mesh.scale.set(Math.max(0.05, sx), Math.max(0.05, sy), 1);
         }
-        if (selectedIdx === i && isDS3 && p === 0) {
-          layerNode.add(new THREE.BoxHelper(mesh, 0xf59e0b));
-        }
         layerNode.add(mesh);
         this.simItems.push({
           mesh,
           texInfo,
           isAdd,
+          isGpuSim: false,
           baseCol: colArr,
           colorCurve: lay.color_curve || [],
           baseCol3: col3Arr,
@@ -441,6 +516,7 @@ class FXRViewport {
           uv2Scroll: lay.uv2_scroll || [0, 0],
           emitterAid: lay.emitter_aid,
           emitterParams: lay.emitter_params || [],
+          emitterEuler,
           spreadAngle: lay.spread_angle || 0,
           dirMode: lay.dir_mode ?? 0,
           emitInside: lay.emit_inside ?? 1,
@@ -474,6 +550,20 @@ class FXRViewport {
       if (it.isModel) continue;
       const age = ((t / it.life) + it.phase) % 1.0;
       const ageSec = age * it.life;
+      if (it.isGpuSim) {
+        const ang = _hash01(it.seed) * Math.PI * 2;
+        const rad = Math.sqrt(_hash01(it.seed + 11)) * 0.35;
+        const sway = Math.sin(t * 2.1 + it.seed) * 0.08;
+        const px = Math.cos(ang) * rad + sway;
+        const pz = Math.sin(ang) * rad + Math.cos(t * 1.7 + it.seed) * 0.08;
+        const py = ageSec * it.speed;
+        it.mesh.position.set(px, py, pz);
+        it.mesh.scale.set(it.baseSx, it.baseSy, 1);
+        const fade = Math.sin(age * Math.PI);
+        const u = it.mesh.material.uniforms;
+        u.uAlpha.value = Math.max(0.0, Math.min(1.0, fade * it.baseAlpha));
+        continue;
+      }
       const r1 = _hash01(it.seed) - 0.5;
       const r2 = _hash01(it.seed + 13) - 0.5;
       const r3 = _hash01(it.seed + 29) - 0.5;
@@ -494,8 +584,11 @@ class FXRViewport {
         const rad = (ep[0] ?? 0.5) * Math.sqrt(_hash01(it.seed + 41));
         const theta = _hash01(it.seed + 3) * Math.PI * 2;
         sx0 = rad * Math.cos(theta);
-        sz0 = rad * Math.sin(theta);
+        sy0 = rad * Math.sin(theta);
+        sz0 = 0;
       }
+      const spawnVec = new THREE.Vector3(sx0, sy0, sz0);
+      if (it.emitterEuler) spawnVec.applyEuler(it.emitterEuler);
 
       const spRad = THREE.MathUtils.degToRad(it.spreadAngle || 0) * Math.sqrt(_hash01(it.seed + 59));
       const az = _hash01(it.seed + 67) * Math.PI * 2;
@@ -505,9 +598,9 @@ class FXRViewport {
       if (it.dirMode === 2) vy = -vy;
       else if (it.dirMode === 3) { const tmp = vy; vy = vz; vz = tmp; }
 
-      const px = sx0 + vx * it.speed * ageSec;
-      const py = sy0 + vy * it.speed * ageSec + 0.5 * (-it.gravity) * ageSec * ageSec;
-      const pz = sz0 + vz * it.speed * ageSec;
+      const px = spawnVec.x + vx * it.speed * ageSec;
+      const py = spawnVec.y + vy * it.speed * ageSec + 0.5 * (-it.gravity) * ageSec * ageSec;
+      const pz = spawnVec.z + vz * it.speed * ageSec;
       it.mesh.position.set(px, py, pz);
 
       const sx = Math.max(0.02, evalScalarCurve(it.sxCurve, it.baseSx, age));

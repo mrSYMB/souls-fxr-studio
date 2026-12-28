@@ -8,14 +8,23 @@
 
 ## Скриншоты
 
-### Dashboard и 3D-превью
-![Dashboard и 3D-превью](docs/screenshots/01_dashboard.png)
+### Dashboard и Dual 3D-превью (сфера лута)
+![Dashboard и Dual 3D-превью](docs/screenshots/01_dashboard.png)
 
 ### 2D Structure View (граф узлов)
 ![2D Structure View](docs/screenshots/02_structure_graph.png)
 
-### Инспектор слоя и Atlas Spec
+### Инспектор слоя и Atlas Spec (сфера лута)
 ![Инспектор слоя и Atlas Spec](docs/screenshots/03_layer_inspector.png)
+
+### Камин — многослойный огонь и GPU-искры (`A10000`)
+![Камин Dual 3D Preview](docs/screenshots/04_fireplace_dual3d.png)
+
+### Дымка купальни — ориентированный box-эмиттер и BlendMode 6
+![Дымка купальни Dual 3D Preview](docs/screenshots/05_bath_mist_dual3d.png)
+
+### Свеча — одиночный постоянный язычок `A59 → A603`
+![Свеча Dual 3D Preview](docs/screenshots/06_candle_flame_dual3d.png)
 
 ## Основные возможности
 
@@ -26,9 +35,9 @@
 
 ## Скачать портативный `.exe` для Windows
 
-Установка Python не требуется — скачайте `SoulsFXRStudio-v1.0.0-win64.zip` из [GitHub Releases](https://github.com/mrSYMB/souls-fxr-studio/releases/latest), распакуйте и запустите **`SoulsFXRStudio.exe`** (работает через встроенный Windows Edge WebView2).
+Установка Python не требуется — скачайте `SoulsFXRStudio-v1.0.1-win64.zip` из [GitHub Releases](https://github.com/mrSYMB/souls-fxr-studio/releases/latest), распакуйте и запустите **`SoulsFXRStudio.exe`** (работает через встроенный Windows Edge WebView2).
 
-## Область применения и ограничения (v1.0.0)
+## Область применения и ограничения (v1.0.1)
 
 - Работает с **уже распакованными `.fxr` файлами** (архивы `.ffxbnd.dcx` и `.tpf` напрямую не открывает — для распаковки используйте WitchyBND / Smithbox).
 - Без параметра **`--textures <png_dir>`** (папка с распакованными `.png` спрайтами) 3D-превью рисует процедурный радиальный глоу-спрайт вместо оригинального узора текстуры.

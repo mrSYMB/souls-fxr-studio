@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "souls-fxr-studio"
-version = "1.0.0"
+version = "1.0.1"
 description = "Open-source desktop & CLI studio for FromSoftware FXR files: Bloodborne FXR2 -> Dark Souls III FXR3 binary translator, 3D shader preview, Dashboard, 2D node graph, and WebSocket live reload."
 readme = "README.md"
 license = {text = "MIT"}

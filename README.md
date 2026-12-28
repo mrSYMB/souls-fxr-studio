@@ -8,14 +8,23 @@ Open-source desktop, web, and CLI studio for FromSoftware **FXR** visual effect 
 
 ## Screenshots
 
-### Dashboard & 3D Preview
-![Dashboard & 3D Preview](docs/screenshots/01_dashboard.png)
+### Dashboard & Dual 3D Preview (Loot Orb)
+![Dashboard & Dual 3D Preview](docs/screenshots/01_dashboard.png)
 
 ### 2D Structure View
 ![2D Structure View](docs/screenshots/02_structure_graph.png)
 
-### Layer Inspector & Atlas Spec
+### Layer Inspector & Atlas Spec (Loot Orb)
 ![Layer Inspector & Atlas Spec](docs/screenshots/03_layer_inspector.png)
+
+### Fireplace — Multi-layer Flames & GPU Embers (`A10000`)
+![Fireplace Dual 3D Preview](docs/screenshots/04_fireplace_dual3d.png)
+
+### Bath Mist — Oriented Box Emitter & BlendMode 6
+![Bath Mist Dual 3D Preview](docs/screenshots/05_bath_mist_dual3d.png)
+
+### Candle Flame — Single Persistent `A59 → A603`
+![Candle Flame Dual 3D Preview](docs/screenshots/06_candle_flame_dual3d.png)
 
 ## Key Features
 
@@ -33,9 +42,9 @@ Open-source desktop, web, and CLI studio for FromSoftware **FXR** visual effect 
 
 ## Download Portable Windows `.exe`
 
-No Python installation required — grab `SoulsFXRStudio-v1.0.0-win64.zip` from [GitHub Releases](https://github.com/mrSYMB/souls-fxr-studio/releases/latest), extract it anywhere, and run **`SoulsFXRStudio.exe`** (uses Windows Edge WebView2).
+No Python installation required — grab `SoulsFXRStudio-v1.0.1-win64.zip` from [GitHub Releases](https://github.com/mrSYMB/souls-fxr-studio/releases/latest), extract it anywhere, and run **`SoulsFXRStudio.exe`** (uses Windows Edge WebView2).
 
-## Scope & Current Limitations (v1.0.0)
+## Scope & Current Limitations (v1.0.1)
 
 - Works with **unpacked `.fxr` files** (does not directly unpack `.ffxbnd.dcx` or `.tpf` archives — use WitchyBND / Smithbox for archive extraction).
 - 3D viewport uses a procedural radial glow sprite unless you pass **`--textures <png_dir>`** pointing to extracted `.png` textures (`s00123.png` / `123.png`).
