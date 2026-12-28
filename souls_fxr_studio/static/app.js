@@ -1,5 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 const state = {
   catalog: [],
@@ -146,11 +150,9 @@ const _BB_FS = `
       c = (ut * ut) * L * uRgbMult;
     }
     if (uBloomOn > 0.5) {
-      c += c * uBloomColor * 0.35;
+      c *= (vec3(1.0) + uBloomColor * 1.4);
     }
     c = max(c, vec3(0.0));
-    c = c / (vec3(1.0) + c * 0.15);
-    c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
     gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
   }
 `;
@@ -185,15 +187,38 @@ class FXRViewport {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b0d12);
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
-    this.camera.position.set(2.2, 1.8, 2.8);
+    this.camera.position.set(1.35, 0.95, 1.85);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(window.devicePixelRatio);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
     container.appendChild(this.renderer.domElement);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(0, 0.6, 0);
+    this.controls.target.set(0, 0.52, 0.25);
     this.controls.enableDamping = true;
+
+    this.composer = null;
+    this.bloomPass = null;
+    try {
+      const rt = new THREE.WebGLRenderTarget(
+        Math.max(10, container.clientWidth),
+        Math.max(10, container.clientHeight),
+        { type: THREE.HalfFloatType }
+      );
+      this.composer = new EffectComposer(this.renderer, rt);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(10, container.clientWidth), Math.max(10, container.clientHeight)),
+        0.75, 0.55, 0.72
+      );
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    } catch {
+      this.composer = null;
+      this.bloomPass = null;
+    }
 
     const floorGeo = new THREE.PlaneGeometry(8, 8);
     const floorMat = new THREE.MeshStandardMaterial({ color: 0x2b2e36, roughness: 0.85, metalness: 0.05 });
@@ -220,6 +245,8 @@ class FXRViewport {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    if (this.composer) this.composer.setSize(w, h);
+    if (this.bloomPass) this.bloomPass.resolution.set(w, h);
   }
 
   setLayers(layers, isDS3, soloIdx, mutedIdxs, selectedIdx) {
@@ -281,16 +308,19 @@ class FXRViewport {
         );
         lGroup.add(ptLight);
 
+        const isSelLight = (isDS3 && selectedIdx === i);
         const bulb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.08, 12, 12),
-          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 })
+          new THREE.SphereGeometry(0.035, 12, 12),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.65, depthWrite: false })
         );
+        bulb.visible = isSelLight;
         lGroup.add(bulb);
 
         const radSphere = new THREE.Mesh(
           new THREE.SphereGeometry(rad, 18, 12),
-          new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: selectedIdx === i ? 0.28 : 0.08 })
+          new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.22 })
         );
+        radSphere.visible = isSelLight;
         lGroup.add(radSphere);
 
         if (li.offset_on && (off[0] || off[1] || off[2])) {
@@ -329,7 +359,7 @@ class FXRViewport {
         return;
       }
 
-      const count = Math.min(16, Math.max(1, Math.round(lay.rate || 1)));
+      const count = Math.min(48, Math.max(1, Math.round((lay.rate || 1) * Math.min(lay.life > 0 ? lay.life : 2.0, 5.0))));
       const texId = isDS3 ? lay.tex1 : (lay.tex1_ds3 ?? lay.tex1);
       const tex2Id = isDS3 ? lay.tex2 : (lay.tex2_ds3 ?? lay.tex2);
       const gCols = lay.grid_cols || 1;
@@ -502,7 +532,8 @@ class FXRViewport {
       }
     }
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 }
 
@@ -958,8 +989,8 @@ document.getElementById("timeSlider").addEventListener("input", (e) => {
   document.getElementById("timeLabel").textContent = `${state.simTime.toFixed(2)}s`;
 });
 document.getElementById("btnResetCam").addEventListener("click", () => {
-  vpBB.camera.position.set(2.2, 1.8, 2.8);
-  vpBB.controls.target.set(0, 0.6, 0);
+  vpBB.camera.position.set(1.35, 0.95, 1.85);
+  vpBB.controls.target.set(0, 0.52, 0.25);
   vpBB.controls.update();
   syncCameras(vpBB, vpDS3);
 });

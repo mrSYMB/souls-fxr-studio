@@ -199,8 +199,11 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
         tr_args = tr_d.get("args") or []
         pos = [_extract_bb_arg_val(tr_args[i], 0.0) if i < len(tr_args) else 0.0 for i in range(3)]
         rot = [_extract_bb_arg_val(tr_args[i], 0.0) if i < len(tr_args) else 0.0 for i in range(3, 6)]
-        ctrl_args = (lay.get("ctrl") or {}).get("args") or []
+
+        ctrl_d = lay.get("ctrl") or {}
+        ctrl_args = ctrl_d.get("args") or []
         interval = _extract_bb_arg_val(ctrl_args[0], 1.0) if ctrl_args else 1.0
+
         mov_d = lay.get("movement") or {}
         mov_args = mov_d.get("args") or []
         mov_aid = mov_d.get("aid")
@@ -209,99 +212,278 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
         emit_d = lay.get("emitter") or {}
         emit_args = emit_d.get("args") or []
         emit_aid = emit_d.get("aid")
-        speed = _extract_bb_arg_val(emit_args[0], 0.0) if emit_args else 0.0
+        speed = 0.0
         spread_angle = 0.0
-        if emit_aid == 28 and len(emit_args) > 2:
-            spread_angle = _extract_bb_arg_val(emit_args[2], 0.0)
-        elif emit_aid in (10, 31) and len(emit_args) > 2:
-            spread_angle = _extract_bb_arg_val(emit_args[2], 0.0)
-        elif emit_aid in (18, 32) and len(emit_args) > 4:
-            spread_angle = _extract_bb_arg_val(emit_args[4], 0.0)
+        dir_mode = 0
+        emit_inside = 1
+        emit_params: list[float] = []
+        if emit_aid == 28:
+            spread_angle = _extract_bb_arg_val(emit_args[1], 0.0) if len(emit_args) > 1 else 0.0
+            speed = _extract_bb_arg_val(emit_args[3], 0.0) if len(emit_args) > 3 else 0.0
+            dir_mode = int(_extract_bb_arg_val(emit_args[6], 0)) if len(emit_args) > 6 else 0
+            emit_params = [spread_angle, speed, float(dir_mode)]
+        elif emit_aid == 30:
+            rad = _extract_bb_arg_val(emit_args[1], 0.5) if len(emit_args) > 1 else 0.5
+            spread_angle = _extract_bb_arg_val(emit_args[2], 0.0) if len(emit_args) > 2 else 0.0
+            speed = _extract_bb_arg_val(emit_args[4], 0.0) if len(emit_args) > 4 else 0.0
+            dir_mode = int(_extract_bb_arg_val(emit_args[7], 0)) if len(emit_args) > 7 else 0
+            emit_inside = int(_extract_bb_arg_val(emit_args[11], 1)) if len(emit_args) > 11 else 1
+            emit_params = [rad]
+        elif emit_aid == 31:
+            rad = _extract_bb_arg_val(emit_args[1], 0.1) if len(emit_args) > 1 else 0.1
+            spread_angle = _extract_bb_arg_val(emit_args[2], 0.0) if len(emit_args) > 2 else 0.0
+            speed = _extract_bb_arg_val(emit_args[4], 0.0) if len(emit_args) > 4 else 0.0
+            emit_inside = int(_extract_bb_arg_val(emit_args[10], 1)) if len(emit_args) > 10 else 1
+            emit_params = [rad]
+        elif emit_aid == 32:
+            bx = _extract_bb_arg_val(emit_args[1], 0.2) if len(emit_args) > 1 else 0.2
+            by = _extract_bb_arg_val(emit_args[2], 0.2) if len(emit_args) > 2 else 0.2
+            bz = _extract_bb_arg_val(emit_args[3], 0.2) if len(emit_args) > 3 else 0.2
+            spread_angle = _extract_bb_arg_val(emit_args[4], 0.0) if len(emit_args) > 4 else 0.0
+            speed = _extract_bb_arg_val(emit_args[6], 0.0) if len(emit_args) > 6 else 0.0
+            dir_mode = int(_extract_bb_arg_val(emit_args[9], 0)) if len(emit_args) > 9 else 0
+            emit_inside = int(_extract_bb_arg_val(emit_args[13], 1)) if len(emit_args) > 13 else 1
+            emit_params = [bx, by, bz]
+        elif emit_aid == 18:
+            bx = _extract_bb_arg_val(emit_args[1], 0.2) if len(emit_args) > 1 else 0.2
+            by = _extract_bb_arg_val(emit_args[2], 0.2) if len(emit_args) > 2 else 0.2
+            bz = _extract_bb_arg_val(emit_args[3], 0.2) if len(emit_args) > 3 else 0.2
+            spread_angle = _extract_bb_arg_val(emit_args[4], 0.0) if len(emit_args) > 4 else 0.0
+            emit_inside = int(_extract_bb_arg_val(emit_args[7], 1)) if len(emit_args) > 7 else 1
+            dir_mode = int(_extract_bb_arg_val(emit_args[8], 0)) if len(emit_args) > 8 else 0
+            emit_params = [bx, by, bz]
+        else:
+            emit_params = [_extract_bb_arg_val(x, 0.0) for x in emit_args[:6]]
+
+        if mov_aid == 64 and len(mov_args) > 1:
+            speed = _extract_bb_arg_val(mov_args[1], speed)
 
         tex1 = None
         tex2 = None
+        flver_id = None
         bm = 4
         scale = [1.0, 1.0]
-        scale_x_curve = [{"t": 0.0, "v": 1.0}]
-        scale_y_curve = [{"t": 0.0, "v": 1.0}]
-        color1 = [1.0, 1.0, 1.0, 1.0]
-        c_curve: list[dict[str, Any]] = []
+        scale_x_curve: list[dict[str, Any]] = [{"t": 0.0, "v": 1.0}]
+        scale_y_curve: list[dict[str, Any]] = [{"t": 0.0, "v": 1.0}]
+        color = [1.0, 1.0, 1.0, 1.0]
+        color_curve: list[dict[str, Any]] = []
+        life = 1.0
+        grid_cols = 1
+        grid_frames = 1
+        is_light = False
+        light_info: dict[str, Any] | None = None
         rgb_mult = 1.0
-        alpha_mult = 1.0
+        alpha_mult_val = 1.0
         bloom = 0.0
+        bloom_color = [1.0, 1.0, 1.0, 1.0]
+        tex_blend_type = 0
+        color_blend_type = 0
         sort_bias = 0.0
         uv2_scroll = [0.0, 0.0]
         uv2_offset = [0.0, 0.0]
         uv2_scale = [1.0, 1.0]
 
-        if app_aid in (71, 59):
-            tex1 = int(_extract_bb_arg_val(args[0], 0)) if len(args) > 0 else 0
-            bm = int(_extract_bb_arg_val(args[7 if app_aid == 59 else 5], 4))
-            scale_x_curve = _extract_bb_scalar_curve(args[15] if len(args) > 15 else None, 1.0)
-            scale_y_curve = _extract_bb_scalar_curve(args[16] if len(args) > 16 else None, scale_x_curve[0]["v"])
-            scale = [scale_x_curve[0]["v"], scale_y_curve[0]["v"]]
-            color1, c_curve = _extract_bb_rgba_peak(args[23] if len(args) > 23 else None)
-            sort_bias = _extract_bb_arg_val(args[32], 0.0) if len(args) > 32 else 0.0
-            tail_off = 47 if app_aid == 59 else 67
-            if len(args) > tail_off + 2:
-                rgb_mult = _extract_bb_arg_val(args[tail_off], 1.0)
-                alpha_mult = _extract_bb_arg_val(args[tail_off + 1], 1.0)
-            if len(args) > tail_off + 6 and _extract_bb_arg_val(args[tail_off + 3], 0.0) > 0:
-                bloom = max(_extract_bb_arg_val(args[tail_off + 4], 0.0), _extract_bb_arg_val(args[tail_off + 5], 0.0), _extract_bb_arg_val(args[tail_off + 6], 0.0))
-        elif app_aid == 70:
-            tex1 = int(_extract_bb_arg_val(args[0], 0)) if len(args) > 0 else 0
-            tex2 = int(_extract_bb_arg_val(args[1], 0)) if len(args) > 1 else 0
-            bm = int(_extract_bb_arg_val(args[6], 0)) if len(args) > 6 else 0
-            uv2_scroll = [_extract_bb_arg_val(args[11], 0.0), _extract_bb_arg_val(args[12], 0.0)] if len(args) > 12 else [0.0, 0.0]
-            uv2_offset = [_extract_bb_arg_val(args[13], 0.0), _extract_bb_arg_val(args[14], 0.0)] if len(args) > 14 else [0.0, 0.0]
-            scale_x_curve = _extract_bb_scalar_curve(args[22] if len(args) > 22 else None, 1.0)
-            scale_y_curve = _extract_bb_scalar_curve(args[23] if len(args) > 23 else None, scale_x_curve[0]["v"])
-            scale = [scale_x_curve[0]["v"], scale_y_curve[0]["v"]]
-            color1, c_curve = _extract_bb_rgba_peak(args[30] if len(args) > 30 else None)
-            sort_bias = _extract_bb_arg_val(args[43], 0.0) if len(args) > 43 else 0.0
-            uv2_scale = [_extract_bb_arg_val(args[61], 1.0), _extract_bb_arg_val(args[62], 1.0)] if len(args) > 62 else [1.0, 1.0]
-            if len(args) > 76:
-                rgb_mult = _extract_bb_arg_val(args[74], 1.0)
-                alpha_mult = _extract_bb_arg_val(args[75], 1.0)
-        elif app_aid == 24:
-            color1, c_curve = _extract_bb_rgba_peak(args[0] if args else None)
+        def _tail(start_idx: int):
+            nonlocal rgb_mult, alpha_mult_val, bloom, bloom_color, tex_blend_type, color_blend_type
+            if len(args) > start_idx:
+                rgb_mult = _extract_bb_arg_val(args[start_idx], 1.0)
+            if len(args) > start_idx + 1:
+                alpha_mult_val = _extract_bb_arg_val(args[start_idx + 1], 1.0)
+            if len(args) > start_idx + 11:
+                bloom_color = [_extract_bb_arg_val(args[start_idx + 8 + k], 1.0) for k in range(4)]
+            if len(args) > start_idx + 7 and int(_extract_bb_arg_val(args[start_idx + 7], 0)) != 0:
+                bloom = bloom_color[0]
+            if len(args) > start_idx + 13:
+                tex_blend_type = int(_extract_bb_arg_val(args[start_idx + 13], 0))
+            if len(args) > start_idx + 19:
+                color_blend_type = int(_extract_bb_arg_val(args[start_idx + 19], 0))
 
-        life = 2.0
-        for act in lay.get("node_actions") or []:
-            if act.get("aid") == 129 and act.get("args"):
-                lv = _extract_bb_arg_val(act["args"][0], 2.0)
-                if lv > 0.05:
-                    life = lv
+        if app_aid == 71:
+            tex1 = int(_extract_bb_arg_val(args[1], 0)) if len(args) > 1 else 0
+            life = _extract_bb_arg_val(args[3], 1.0) if len(args) > 3 else 1.0
+            raw_bm = int(_extract_bb_arg_val(args[5], 4)) if len(args) > 5 else 4
+            bm = 4 if raw_bm == 0 else raw_bm
+            grid_cols = max(1, int(_extract_bb_arg_val(args[6], 1))) if len(args) > 6 else 1
+            grid_frames = max(1, int(_extract_bb_arg_val(args[7], 1))) if len(args) > 7 else 1
+            scale_x_curve = _extract_bb_scalar_curve(args[10] if len(args) > 10 else None, 1.0)
+            scale_y_curve = _extract_bb_scalar_curve(args[11] if len(args) > 11 else None, scale_x_curve[0]["v"])
+            scale = [
+                scale_x_curve[0]["v"] if scale_x_curve else 1.0,
+                scale_y_curve[0]["v"] if scale_y_curve else 1.0,
+            ]
+            if len(args) > 12:
+                color, color_curve = _extract_bb_rgba_peak(args[12])
+            if len(args) > 32:
+                sort_bias = _extract_bb_arg_val(args[32], 0.0)
+            _tail(55 if len(args) == 62 else 60)
+        elif app_aid == 70:
+            tex1 = int(_extract_bb_arg_val(args[1], 0)) if len(args) > 1 else 0
+            tex2 = int(_extract_bb_arg_val(args[2], 0)) if len(args) > 2 else 0
+            life = _extract_bb_arg_val(args[4], 1.0) if len(args) > 4 else 1.0
+            raw_bm = int(_extract_bb_arg_val(args[6], 4)) if len(args) > 6 else 4
+            bm = 4 if raw_bm == 0 else raw_bm
+            uv2_scroll = [
+                _extract_bb_arg_val(args[11], 0.0) if len(args) > 11 else 0.0,
+                _extract_bb_arg_val(args[12], 0.0) if len(args) > 12 else 0.0,
+            ]
+            uv2_offset = [
+                _extract_bb_arg_val(args[13], 0.0) if len(args) > 13 else 0.0,
+                _extract_bb_arg_val(args[14], 0.0) if len(args) > 14 else 0.0,
+            ]
+            uv2_scale = [
+                _extract_bb_arg_val(args[61], 1.0) if len(args) > 61 else 1.0,
+                _extract_bb_arg_val(args[62], 1.0) if len(args) > 62 else 1.0,
+            ]
+            scale_x_curve = _extract_bb_scalar_curve(args[19] if len(args) > 19 else None, 1.0)
+            scale_y_curve = _extract_bb_scalar_curve(args[20] if len(args) > 20 else None, scale_x_curve[0]["v"])
+            scale = [
+                scale_x_curve[0]["v"] if scale_x_curve else 1.0,
+                scale_y_curve[0]["v"] if scale_y_curve else 1.0,
+            ]
+            if len(args) > 22:
+                color, color_curve = _extract_bb_rgba_peak(args[22])
+            if len(args) > 43:
+                sort_bias = _extract_bb_arg_val(args[43], 0.0)
+            _tail(67)
+        elif app_aid == 59:
+            tex1 = int(_extract_bb_arg_val(args[0], 0)) if len(args) > 0 else 0
+            scale_x_curve = _extract_bb_scalar_curve(args[1] if len(args) > 1 else None, 1.0)
+            scale_y_curve = _extract_bb_scalar_curve(args[2] if len(args) > 2 else None, scale_x_curve[0]["v"])
+            scale = [
+                scale_x_curve[0]["v"] if scale_x_curve else 1.0,
+                scale_y_curve[0]["v"] if scale_y_curve else 1.0,
+            ]
+            raw_bm = int(_extract_bb_arg_val(args[7], 4)) if len(args) > 7 else 4
+            bm = 4 if raw_bm == 0 else raw_bm
+            if len(args) > 8:
+                color, color_curve = _extract_bb_rgba_peak(args[8])
+            grid_cols = max(1, int(_extract_bb_arg_val(args[9], 1))) if len(args) > 9 else 1
+            grid_frames = max(1, int(_extract_bb_arg_val(args[10], 1))) if len(args) > 10 else 1
+            if len(args) > 17:
+                sort_bias = _extract_bb_arg_val(args[17], 0.0)
+            _tail(47)
+        elif app_aid == 43:
+            tex1 = int(_extract_bb_arg_val(args[14], 0)) if len(args) > 14 else 0
+            tex2 = int(_extract_bb_arg_val(args[18], 0)) if len(args) > 18 else 0
+            bm = int(_extract_bb_arg_val(args[17], 0)) if len(args) > 17 else 0
+            if len(args) > 16:
+                color, color_curve = _extract_bb_rgba_peak(args[16])
+            if len(args) > 21:
+                sort_bias = _extract_bb_arg_val(args[21], 0.0)
+            _tail(20)
+        elif app_aid == 108:
+            flver_id = int(_extract_bb_arg_val(args[1], 0)) if len(args) > 1 else 0
+            life = _extract_bb_arg_val(args[2], 1.0) if len(args) > 2 else 1.0
+            sx = _extract_bb_arg_val(args[3], 1.0) if len(args) > 3 else 1.0
+            sy = _extract_bb_arg_val(args[4], sx) if len(args) > 4 else sx
+            sz = _extract_bb_arg_val(args[5], sx) if len(args) > 5 else sx
+            scale = [sx, sy, sz]
+            scale_x_curve = [{"t": 0.0, "v": sx}]
+            scale_y_curve = [{"t": 0.0, "v": sy}]
+            raw_bm = int(_extract_bb_arg_val(args[23], 2)) if len(args) > 23 else 2
+            bm = 4 if raw_bm == 0 else raw_bm
+            if len(args) > 6:
+                color, color_curve = _extract_bb_rgba_peak(args[6])
+            if len(args) > 32:
+                sort_bias = _extract_bb_arg_val(args[32], 0.0)
+            _tail(62)
+        elif app_aid == 61:
+            flver_id = int(_extract_bb_arg_val(args[0], 0)) if len(args) > 0 else 0
+            sx = _extract_bb_arg_val(args[1], 1.0) if len(args) > 1 else 1.0
+            sy = _extract_bb_arg_val(args[2], sx) if len(args) > 2 else sx
+            sz = _extract_bb_arg_val(args[3], sx) if len(args) > 3 else sx
+            scale = [sx, sy, sz]
+            scale_x_curve = [{"t": 0.0, "v": sx}]
+            scale_y_curve = [{"t": 0.0, "v": sy}]
+            raw_bm = int(_extract_bb_arg_val(args[8], 2)) if len(args) > 8 else 2
+            bm = 4 if raw_bm == 0 else raw_bm
+            if len(args) > 9:
+                color, color_curve = _extract_bb_rgba_peak(args[9])
+            _tail(45)
+        elif app_aid == 10000:
+            tex1 = int(_extract_bb_arg_val(args[2], 0)) if len(args) > 2 else 0
+            raw_bm = int(_extract_bb_arg_val(args[149], 4)) if len(args) > 149 else 4
+            bm = 4 if raw_bm == 0 else raw_bm
+        elif app_aid == 24:
+            is_light = True
+            if len(args) > 0:
+                color, color_curve = _extract_bb_rgba_peak(args[0])
+            spec_col, _ = _extract_bb_rgba_peak(args[1]) if len(args) > 1 else ([1.0, 1.0, 1.0, 1.0], [])
+            rad = _extract_bb_arg_val(args[2], 1.0) if len(args) > 2 else 1.0
+            scale = [rad, rad]
+            light_info = {
+                "radius": rad,
+                "specular": spec_col,
+                "falloff_mode": int(_extract_bb_arg_val(args[17], 0)) if len(args) > 17 else 0,
+                "flicker_on": bool(int(_extract_bb_arg_val(args[16], 0))) if len(args) > 16 else False,
+                "flicker_min": _extract_bb_arg_val(args[23], 0.25) if len(args) > 23 else 0.25,
+                "flicker_max": _extract_bb_arg_val(args[24], 0.5) if len(args) > 24 else 0.5,
+                "flicker_mult": _extract_bb_arg_val(args[25], 0.875) if len(args) > 25 else 0.875,
+                "cast_shadows": bool(int(_extract_bb_arg_val(args[26], 0))) if len(args) > 26 else False,
+                "enable_spec": bool(int(_extract_bb_arg_val(args[27], 1))) if len(args) > 27 else True,
+                "sharpness": _extract_bb_arg_val(args[28], 1.0) if len(args) > 28 else 1.0,
+                "falloff_power": _extract_bb_arg_val(args[30], 1.0) if len(args) > 30 else 1.0,
+                "offset_on": bool(int(_extract_bb_arg_val(args[31], 0))) if len(args) > 31 else False,
+                "offset_xyz": [
+                    _extract_bb_arg_val(args[32], 0.0) if len(args) > 32 else 0.0,
+                    _extract_bb_arg_val(args[33], 0.0) if len(args) > 33 else 0.0,
+                    _extract_bb_arg_val(args[34], 0.0) if len(args) > 34 else 0.0,
+                ],
+                "trans_power": _extract_bb_arg_val(args[35], 1.0) if len(args) > 35 else 1.0,
+                "trans_exp": _extract_bb_arg_val(args[36], 1.0) if len(args) > 36 else 1.0,
+                "render_mask_bit4": bool(int(_extract_bb_arg_val(args[38], 0))) if len(args) > 38 else False,
+                "priority": int(_extract_bb_arg_val(args[39], 100)) if len(args) > 39 else 100,
+            }
+
+        eff_life = abs(life) if abs(life) > 0.05 else 2.0
+        rate = min(20, max(1, round(eff_life / max(0.08, interval)))) if interval > 0 else 1
+
+        tex1_ds3 = tex1
+        tex2_ds3 = tex2
 
         out.append({
             "layer_idx": idx,
+            "node_kind": lay.get("node_kind", ""),
+            "app_aid": app_aid,
             "bb_aid": app_aid,
-            "is_light": app_aid == 24,
+            "is_light": is_light,
+            "light": light_info,
             "bm": bm,
             "blend_name": BLEND_NAMES.get(bm, f"BM({bm})"),
             "tex1": tex1,
+            "tex1_ds3": tex1_ds3,
             "tex2": tex2,
+            "tex2_ds3": tex2_ds3,
+            "flver_id": flver_id,
+            "grid_cols": grid_cols,
+            "grid_frames": grid_frames,
             "scale": scale,
             "scale_x_curve": scale_x_curve,
             "scale_y_curve": scale_y_curve,
-            "color1": color1,
+            "color": color,
+            "color1": color,
+            "color_curve": color_curve,
             "rgb_mult": rgb_mult,
-            "alpha_mult": alpha_mult,
-            "alpha": color1[3] if len(color1) >= 4 else 1.0,
+            "alpha_mult": alpha_mult_val,
             "bloom": bloom,
+            "bloom_color": bloom_color,
+            "tex_blend_type": tex_blend_type,
+            "color_blend_type": color_blend_type,
             "sort_bias": sort_bias,
             "uv2_scroll": uv2_scroll,
             "uv2_offset": uv2_offset,
             "uv2_scale": uv2_scale,
+            "life": eff_life,
+            "rate": rate,
             "pos": pos,
             "rot": rot,
-            "rate": round(1.0 / max(interval, 0.01), 2) if interval < 100.0 else 1.0,
-            "life": life,
             "gravity": gravity,
             "speed": speed,
             "spread_angle": spread_angle,
-            "alpha_curve": [{"t": pt["t"], "v": pt["rgba"][3]} for pt in c_curve] if c_curve else [{"t": 0.0, "v": color1[3]}],
-            "color_curve": c_curve,
+            "dir_mode": dir_mode,
+            "emit_inside": emit_inside,
+            "emitter_aid": emit_aid,
+            "emitter_params": emit_params,
         })
     return out
 
