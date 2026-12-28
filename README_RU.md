@@ -11,7 +11,18 @@
 - **Нативное окно Windows (`WebView2` / `pywebview`) и режим браузера (`--web`):** поддержка Drag-and-Drop для любых `.fxr` (автоопределение FXR2/FXR3) и встроенный `Demo FXR3` для запуска без файлов игры.
 - **3D-превьюер на Three.js, Dashboard, 2D Structure View, Lossless JSON/XML и CLI.**
 
-## Быстрый старт
+## Скачать портативный `.exe` для Windows
+
+Установка Python не требуется — скачайте `SoulsFXRStudio-v1.0.0-win64.zip` из [GitHub Releases](https://github.com/mrSYMB/souls-fxr-studio/releases/latest), распакуйте и запустите **`SoulsFXRStudio.exe`** (работает через встроенный Windows Edge WebView2).
+
+## Область применения и ограничения (v1.0.0)
+
+- Работает с **уже распакованными `.fxr` файлами** (архивы `.ffxbnd.dcx` и `.tpf` напрямую не открывает — для распаковки используйте WitchyBND / Smithbox).
+- Без параметра **`--textures <png_dir>`** (папка с распакованными `.png` спрайтами) 3D-превью рисует процедурный радиальный глоу-спрайт вместо оригинального узора текстуры.
+- Поддерживаются **Bloodborne FXR2** и **Dark Souls III / Sekiro FXR3** (`Version 4 / 5`); расширения Elden Ring и Armored Core VI пока не реализованы.
+- Покрыто ~85–90% типовых узлов Bloodborne FXR2 (редкие боссовые экшены могут требовать доработки).
+
+## Быстрый старт (из исходников)
 
 ```bash
 pip install -r requirements.txt

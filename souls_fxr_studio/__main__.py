@@ -33,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--web", action="store_true", help="Run HTTP server for browser instead of WebView2 window")
     ap.add_argument("--port", type=int, default=8768, help="Port for --web mode")
     ap.add_argument("--check", action="store_true", help="Verify backend startup and exit")
+    ap.add_argument("--check-file", type=Path, default=None, help="Optional JSON report path for --check")
     ap.add_argument("--dir", type=Path, default=None, help="Optional folder of .fxr files")
     ap.add_argument("--textures", type=Path, default=None, help="Optional folder of extracted .png textures")
     ap.add_argument("--ws-url", default=None, help="WebSocket FXR reloader URL (default ws://127.0.0.1:24621)")
@@ -41,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
         web=ns.web,
         port=ns.port,
         check=ns.check,
+        check_file=ns.check_file,
         fxr_dir=ns.dir,
         tex_dir=ns.textures,
         ws_url=ns.ws_url,

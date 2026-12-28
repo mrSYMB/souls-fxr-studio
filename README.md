@@ -18,7 +18,18 @@ Open-source desktop, web, and CLI studio for FromSoftware **FXR** visual effect 
 - **2D Structure View:** Interactive pan/zoom Canvas tree (`Root → EA → EB → Actions`) with ActionID search and click-to-inspect.
 - **Lossless FXR JSON & Raw XML Editor + WebSocket Live Reload:** Compatible with [fxr-ws-reloader](https://github.com/EvenTorset/fxr-ws-reloader) (`ws://127.0.0.1:24621`).
 
-## Installation
+## Download Portable Windows `.exe`
+
+No Python installation required — grab `SoulsFXRStudio-v1.0.0-win64.zip` from [GitHub Releases](https://github.com/mrSYMB/souls-fxr-studio/releases/latest), extract it anywhere, and run **`SoulsFXRStudio.exe`** (uses Windows Edge WebView2).
+
+## Scope & Current Limitations (v1.0.0)
+
+- Works with **unpacked `.fxr` files** (does not directly unpack `.ffxbnd.dcx` or `.tpf` archives — use WitchyBND / Smithbox for archive extraction).
+- 3D viewport uses a procedural radial glow sprite unless you pass **`--textures <png_dir>`** pointing to extracted `.png` textures (`s00123.png` / `123.png`).
+- Targets **Bloodborne FXR2** (64-bit FXR1) and **Dark Souls III / Sekiro FXR3** (`Version 4 / 5`). Elden Ring and Armored Core VI FXR3 extensions are not covered yet.
+- Covers ~85–90% of common Bloodborne FXR2 action nodes (emitters, movement, Hermite curves, billboards, multi-texture, models, ribbons, distortion, point lights, GPU particles).
+
+## Installation (From Source)
 
 ```bash
 git clone https://github.com/mrSYMB/souls-fxr-studio.git

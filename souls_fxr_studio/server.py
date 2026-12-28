@@ -10,6 +10,7 @@ import math
 import os
 import pathlib
 import re
+import sys
 import uuid
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -23,7 +24,10 @@ from pydantic import BaseModel
 
 from .core import bb_to_ds3, fxr3_builders, fxr3_codec, fxr3_ops
 
-PKG_DIR = pathlib.Path(__file__).resolve().parent
+if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+    PKG_DIR = pathlib.Path(sys._MEIPASS) / "souls_fxr_studio"
+else:
+    PKG_DIR = pathlib.Path(__file__).resolve().parent
 STATIC_DIR = PKG_DIR / "static"
 SCHEMA_PATH = PKG_DIR / "data" / "fxr_schema.json"
 

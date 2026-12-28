@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import sys
 import threading
@@ -12,6 +13,13 @@ from pathlib import Path
 import uvicorn
 
 from . import server
+
+
+def _safe_print(msg: str, *, err: bool = False) -> None:
+    stream = sys.stderr if err else sys.stdout
+    if stream is not None:
+        stream.write(msg + "\n")
+        stream.flush()
 
 
 def _find_free_port() -> int:
@@ -37,6 +45,7 @@ def launch(
     web: bool = False,
     port: int = 8768,
     check: bool = False,
+    check_file: Path | None = None,
     fxr_dir: Path | None = None,
     tex_dir: Path | None = None,
     ws_url: str | None = None,
@@ -49,26 +58,43 @@ def launch(
         server.WS_URL = ws_url
 
     if web:
-        uvicorn.run(server.app, host="127.0.0.1", port=port)
+        uvicorn.run(server.app, host="127.0.0.1", port=port, log_config=None)
         return 0
 
     chosen_port = _find_free_port()
-    config = uvicorn.Config(server.app, host="127.0.0.1", port=chosen_port, log_level="warning")
+    config = uvicorn.Config(server.app, host="127.0.0.1", port=chosen_port, log_level="warning", log_config=None)
     uv_server = uvicorn.Server(config)
     th = threading.Thread(target=uv_server.run, daemon=True)
     th.start()
 
     base_url = f"http://127.0.0.1:{chosen_port}"
     if not _wait_ready(f"{base_url}/api/schema"):
-        print("ERROR: Studio backend failed to start", file=sys.stderr)
+        _safe_print("ERROR: Studio backend failed to start", err=True)
         uv_server.should_exit = True
         return 1
 
     if check:
-        print(f"SOULS_FXR_STUDIO_CHECK_OK: {base_url}")
+        with urllib.request.urlopen(f"{base_url}/api/schema", timeout=2.0) as r:
+            schema = json.loads(r.read().decode("utf-8"))
+        with urllib.request.urlopen(f"{base_url}/", timeout=2.0) as r:
+            index_ok = r.status == 200 and b"Souls FXR Studio" in r.read()
+        req = urllib.request.Request(f"{base_url}/api/new_demo", method="POST")
+        with urllib.request.urlopen(req, timeout=2.0) as r:
+            demo = json.loads(r.read().decode("utf-8"))
+        report = {
+            "ok": bool(index_ok and len(demo.get("layers", [])) == 2),
+            "url": base_url,
+            "index_ok": index_ok,
+            "schema_version": schema.get("schema_version"),
+            "demo_layers": len(demo.get("layers", [])),
+        }
+        if check_file is not None:
+            check_file.parent.mkdir(parents=True, exist_ok=True)
+            check_file.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        _safe_print(f"SOULS_FXR_STUDIO_CHECK_OK: {base_url}")
         uv_server.should_exit = True
         th.join(timeout=2.0)
-        return 0
+        return 0 if report["ok"] else 1
 
     import webview
 
