@@ -717,8 +717,45 @@ def new_demo():
     if parent_a is not None:
         eas = parent_a.find("EffectAs")
         if eas is not None:
-            eas.append(fxr3_builders.build_light_layer_node_xml())
-            eas.append(fxr3_builders.build_billboard_layer_node_xml())
+            light_node = fxr3_builders.build_light_layer_node_xml()
+            a609 = light_node.find(".//FFXActionCall[@ActionID='609']")
+            if a609 is not None:
+                p1 = a609.findall("Properties1/FFXProperty")
+                if len(p1) >= 3:
+                    bb_to_ds3.set_rgba_const_prop(p1[0], 1.0, 0.58, 0.18, 0.8)
+                    bb_to_ds3.set_rgba_const_prop(p1[1], 1.0, 0.72, 0.35, 0.5)
+                    bb_to_ds3.set_scalar_float_prop(p1[2], 4.5)
+            eas.append(light_node)
+
+            bb_node = fxr3_builders.build_billboard_layer_node_xml()
+            a603 = bb_node.find(".//FFXActionCall[@ActionID='603']")
+            if a603 is not None:
+                p1 = a603.findall("Properties1/FFXProperty")
+                if len(p1) > 5:
+                    bb_to_ds3.set_scalar_float_prop(p1[3], 0.75)
+                    bb_to_ds3.set_scalar_float_prop(p1[4], 0.95)
+                    bb_to_ds3.set_rgba_const_prop(p1[5], 1.0, 0.68, 0.22, 0.85)
+            a300 = bb_node.find(".//FFXActionCall[@ActionID='300']")
+            if a300 is not None:
+                p1 = a300.findall("Properties1/FFXProperty")
+                if p1:
+                    bb_to_ds3.set_scalar_float_prop(p1[0], 0.25)
+            a129 = bb_node.find(".//FFXActionCall[@ActionID='129']")
+            if a129 is not None:
+                p1 = a129.findall("Properties1/FFXProperty")
+                if p1:
+                    bb_to_ds3.set_scalar_float_prop(p1[0], 1.4)
+            a131 = bb_node.find(".//FFXActionCall[@ActionID='131']")
+            if a131 is not None:
+                p1 = a131.findall("Properties1/FFXProperty")
+                if p1:
+                    bb_to_ds3.set_scalar_float_prop(p1[0], 0.45)
+            a501 = bb_node.find(".//FFXActionCall[@ActionID='501']")
+            if a501 is not None:
+                p1 = a501.findall("Properties1/FFXProperty")
+                if p1:
+                    bb_to_ds3.set_scalar_float_prop(p1[0], 18.0)
+            eas.append(bb_node)
     fxr_obj = fxr3_codec.xml_to_fxr3(root)
     return {
         "format": "fxr3",

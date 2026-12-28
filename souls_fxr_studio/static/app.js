@@ -242,7 +242,7 @@ class FXRViewport {
       const bm = lay.bm ?? 4;
       const isAdd = bm === 4;
       const isSub = bm === 3;
-      const colArr = isDS3 ? (lay.color1 || [1, 1, 1, 1]) : (lay.color || [1, 1, 1, 1]);
+      const colArr = lay.color1 || lay.color || [1, 1, 1, 1];
       const col3Arr = lay.color3 || [1, 1, 1, 1];
       const baseAlpha = Math.min(1, Math.max(0.05, isDS3 ? (lay.alpha ?? colArr[3] ?? 1) : (colArr[3] ?? 1)));
       const col = new THREE.Color(
@@ -251,9 +251,10 @@ class FXRViewport {
         Math.min(1, colArr[2] || 1)
       );
 
-      const isModel = (isDS3 && lay.render_aid === "605") || (!isDS3 && (lay.app_aid === 108 || lay.app_aid === 61));
-      const isDistort = (isDS3 && lay.render_aid === "607") || (!isDS3 && lay.app_aid === 43);
-      const isGpu = (isDS3 && (lay.render_aid === "10000" || lay.render_aid === "10003")) || (!isDS3 && (lay.app_aid === 10000 || lay.app_aid === 10003));
+      const bbAid = lay.bb_aid ?? lay.app_aid;
+      const isModel = (isDS3 && lay.render_aid === "605") || (!isDS3 && (bbAid === 108 || bbAid === 61));
+      const isDistort = (isDS3 && lay.render_aid === "607") || (!isDS3 && bbAid === 43);
+      const isGpu = (isDS3 && (lay.render_aid === "10000" || lay.render_aid === "10003")) || (!isDS3 && (bbAid === 10000 || bbAid === 10003));
       const layerNode = new THREE.Group();
       layerNode.position.set(-(pos[0] || 0), (pos[1] || 0) + 0.35, pos[2] || 0);
       layerNode.rotation.order = "YXZ";
@@ -329,8 +330,8 @@ class FXRViewport {
       }
 
       const count = Math.min(16, Math.max(1, Math.round(lay.rate || 1)));
-      const texId = isDS3 ? lay.tex1 : lay.tex1_ds3;
-      const tex2Id = isDS3 ? lay.tex2 : lay.tex2_ds3;
+      const texId = isDS3 ? lay.tex1 : (lay.tex1_ds3 ?? lay.tex1);
+      const tex2Id = isDS3 ? lay.tex2 : (lay.tex2_ds3 ?? lay.tex2);
       const gCols = lay.grid_cols || 1;
       const gFrames = lay.grid_frames || 1;
       const quadGeo = new THREE.PlaneGeometry(1, 1);
@@ -359,7 +360,7 @@ class FXRViewport {
           const dMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, wireframe: true, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
           mesh = new THREE.Mesh(dGeo, dMat);
         } else {
-          texInfo = texId ? getTexture(texId, gCols, gFrames) : texInfo;
+          texInfo = getTexture(texId ?? 0, gCols, gFrames);
           tex2Info = tex2Id ? getTexture(tex2Id, 1, 1) : tex2Info;
           const mat = new THREE.ShaderMaterial({
             vertexShader: _BB_VS,
@@ -564,10 +565,10 @@ function renderLayers() {
 
   document.getElementById("bbLayers").innerHTML = state.bbLayers.map((l, i) => `
     <div class="layer-row">
-      <img class="tex-sm" src="/api/texture/${l.tex1_ds3 || 0}.png" />
+      <img class="tex-sm" src="/api/texture/${l.tex1_ds3 ?? l.tex1 ?? 0}.png" />
       <div class="layer-meta">
-        <div class="layer-title">L${String(i).padStart(2, "0")} · A${l.app_aid ?? "?"} · ${l.blend_name}</div>
-        <div class="layer-sub">tex:${l.tex1 ?? "-"}→${l.tex1_ds3 ?? "-"} flv:${l.flver_id ?? "-"} sc:${(l.scale?.[0] ?? 1).toFixed(2)}</div>
+        <div class="layer-title">L${String(i).padStart(2, "0")} · A${l.bb_aid ?? l.app_aid ?? "?"} · ${l.blend_name}</div>
+        <div class="layer-sub">tex:${l.tex1 ?? "-"} flv:${l.flver_id ?? "-"} sc:${(l.scale?.[0] ?? 1).toFixed(2)}</div>
       </div>
     </div>
   `).join("");
