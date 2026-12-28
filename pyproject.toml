@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "souls-fxr-studio"
+version = "1.0.0"
+description = "Open-source desktop & CLI studio for FromSoftware FXR files: Bloodborne FXR2 -> Dark Souls III FXR3 binary translator, 3D shader preview, Dashboard, 2D node graph, and WebSocket live reload."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.27",
+  "pydantic>=2.5",
+  "websockets>=12.0",
+  "pillow>=10.0",
+  "python-multipart>=0.0.9",
+  "pywebview>=5.0",
+]
+
+[project.scripts]
+souls-fxr-studio = "souls_fxr_studio.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["souls_fxr_studio*"]
+
+[tool.setuptools.package-data]
+souls_fxr_studio = ["data/*.json", "static/*"]

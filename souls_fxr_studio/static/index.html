@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Souls FXR Studio — BB FXR2 ⇄ DS3 FXR3</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="dropOverlay" class="drop-overlay hidden">Drop .fxr file here (Bloodborne FXR2 or DS3/Sekiro FXR3)</div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>Souls FXR Studio</strong>
+      <span class="tag">BB FXR2 ⇄ DS3 FXR3</span>
+      <span id="atlasBadge" class="tag atlas-tag">Atlas …</span>
+    </div>
+
+    <div class="toolbar-group">
+      <input id="fileOpenInput" type="file" accept=".fxr" class="hidden" />
+      <button id="btnOpenFile" class="btn primary">📂 Open .fxr</button>
+      <button id="btnNewDemo" class="btn">✨ Demo FXR3</button>
+      <input id="fxrSearch" type="text" placeholder="Filter folder catalog..." />
+      <select id="fxrSelect"></select>
+      <label class="inline-lbl">ID <input id="ds3IdInput" type="number" value="900001" /></label>
+      <button id="btnConvert" class="btn">Load</button>
+    </div>
+
+    <div class="toolbar-group" id="simControls">
+      <button id="btnPlayPause" class="btn">⏸ Pause</button>
+      <button id="btnStep" class="btn">+1f</button>
+      <input id="timeSlider" type="range" min="0" max="5" step="0.016" value="0" />
+      <span id="timeLabel" class="mono">0.00s</span>
+      <button id="btnResetCam" class="btn">Reset Cam</button>
+    </div>
+
+    <div class="toolbar-group">
+      <span id="ds3Status" class="status off">● WS Reloader: off</span>
+      <label class="chk"><input id="chkAutoPush" type="checkbox" /> Auto-Push</label>
+      <button id="btnPushLive" class="btn accent">Push Live → WS</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="left-col">
+      <div class="split-viewports">
+        <div class="vp-pane">
+          <div class="vp-head">
+            <span class="vp-label">Bloodborne FXR2 (3D)</span>
+            <span id="bbTitle" class="mono muted vp-title">—</span>
+          </div>
+          <div id="vpBB" class="vp-canvas"></div>
+        </div>
+        <div class="vp-pane">
+          <div class="vp-head">
+            <span class="vp-label">DS3 FXR3 (3D)</span>
+            <span id="ds3Title" class="mono muted vp-title">—</span>
+          </div>
+          <div id="vpDS3" class="vp-canvas"></div>
+        </div>
+      </div>
+
+      <div class="split-layers">
+        <div class="layer-panel">
+          <div class="panel-head"><span>BB FXR2 Layers (<span id="bbLayerCount">0</span>)</span></div>
+          <div id="bbLayers" class="layer-list"></div>
+        </div>
+        <div class="layer-panel">
+          <div class="panel-head">
+            <span>DS3 FXR3 Layers (<span id="ds3LayerCount">0</span>)</span>
+            <button id="btnClearSolo" class="btn mini">Reset S/M</button>
+          </div>
+          <div id="ds3Layers" class="layer-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <div class="tabs">
+        <button class="tab" data-tab="dashboard">Dashboard</button>
+        <button class="tab active" data-tab="props">Layer</button>
+        <button class="tab" data-tab="graph">Graph</button>
+        <button class="tab" data-tab="code">JSON/XML</button>
+      </div>
+
+      <div id="tabDashboard" class="tab-body">
+        <div class="dash-card">
+          <div class="dash-head">
+            <span class="vec-title">FXR3 Summary</span>
+            <button id="btnExportFxr" class="btn mini primary">⬇ Download .fxr</button>
+          </div>
+          <div id="dashSummary" class="dash-summary mono muted">—</div>
+          <div id="dashSwatches" class="swatch-row"></div>
+        </div>
+
+        <div class="dash-card">
+          <div class="dash-head"><span class="vec-title">Global Recolor</span></div>
+          <div class="field-grid">
+            <label>Mode
+              <select id="rcMode">
+                <option value="replace">Replace Hue</option>
+                <option value="shift">Shift HSV</option>
+                <option value="tint">Tint RGB</option>
+              </select>
+            </label>
+            <label>Target Color
+              <input id="rcColor" type="color" value="#ff8800" />
+            </label>
+            <label>Hue Shift (°)
+              <input id="rcHue" type="number" step="5" min="-180" max="180" value="0" />
+            </label>
+            <label>Saturation
+              <input id="rcSat" type="number" step="0.05" min="0" max="3" value="1.0" />
+            </label>
+            <label>Brightness
+              <input id="rcVal" type="number" step="0.05" min="0.05" max="5" value="1.0" />
+            </label>
+            <label>Alpha
+              <input id="rcAlpha" type="number" step="0.05" min="0" max="5" value="1.0" />
+            </label>
+          </div>
+          <div class="light-checks">
+            <label class="chk"><input id="rcBloom" type="checkbox" checked /> Bloom</label>
+            <label class="chk"><input id="rcLights" type="checkbox" checked /> Lights</label>
+            <label class="chk"><input id="rcSelOnly" type="checkbox" /> Selected Layer Only</label>
+          </div>
+          <button id="btnApplyRecolor" class="btn primary dash-btn">Apply Recolor</button>
+        </div>
+
+        <div class="dash-card">
+          <div class="dash-head"><span class="vec-title">Global Scale</span></div>
+          <div class="field-grid">
+            <label>Scale Factor
+              <input id="scFactor" type="number" step="0.05" min="0.05" max="10" value="1.0" />
+            </label>
+            <div class="preset-row">
+              <button class="btn mini sc-preset" data-val="0.5">0.5×</button>
+              <button class="btn mini sc-preset" data-val="1.5">1.5×</button>
+              <button class="btn mini sc-preset" data-val="2.0">2×</button>
+            </div>
+          </div>
+          <div class="light-checks">
+            <label class="chk"><input id="scPos" type="checkbox" checked /> Pos</label>
+            <label class="chk"><input id="scEmit" type="checkbox" checked /> Emitters</label>
+            <label class="chk"><input id="scSpeed" type="checkbox" checked /> Speeds</label>
+            <label class="chk"><input id="scLights" type="checkbox" checked /> Lights</label>
+            <label class="chk"><input id="scSelOnly" type="checkbox" /> Layer Only</label>
+          </div>
+          <button id="btnApplyScale" class="btn primary dash-btn">Apply Scale</button>
+        </div>
+
+        <div class="dash-card">
+          <div class="dash-head"><span class="vec-title">Rate of Time</span></div>
+          <div class="field-grid">
+            <label>Speed Multiplier
+              <input id="rtRate" type="number" step="0.1" min="0.05" max="10" value="1.0" />
+            </label>
+            <div class="preset-row">
+              <button class="btn mini rt-preset" data-val="0.5">0.5×</button>
+              <button class="btn mini rt-preset" data-val="1.5">1.5×</button>
+              <button class="btn mini rt-preset" data-val="2.0">2×</button>
+            </div>
+          </div>
+          <button id="btnApplyRetime" class="btn primary dash-btn">Apply Rate</button>
+        </div>
+
+        <div class="dash-card">
+          <div class="dash-head">
+            <span class="vec-title">Replace Resources</span>
+            <div class="vp-tools">
+              <button id="btnExportResMap" class="btn mini">Export JSON</button>
+              <button id="btnImportResMap" class="btn mini">Import JSON</button>
+              <input id="resMapFile" type="file" accept=".json" class="hidden" />
+            </div>
+          </div>
+          <div id="resTableWrap" class="res-table-wrap"></div>
+          <button id="btnApplyResources" class="btn primary dash-btn" style="margin-top:6px;">Replace Resource IDs</button>
+        </div>
+      </div>
+
+      <div id="tabProps" class="tab-body active">
+        <div id="noLayerMsg" class="muted pad">Select a DS3 FXR3 layer to edit</div>
+        <div id="layerEditor" class="hidden">
+          <div class="ins-header">
+            <span id="insLayerTitle" class="mono">L00</span>
+            <img id="insTexPreview" class="tex-lg" src="/api/texture/0.png" alt="" />
+          </div>
+
+          <div class="field-grid">
+            <label class="bb-only" data-atlas="blendMode">BlendMode
+              <select id="edBlend">
+                <option value="0">0 — Add(BB) / Norm(DS3)</option>
+                <option value="1">1 — Opaque</option>
+                <option value="2">2 — Normal</option>
+                <option value="3">3 — Multiply</option>
+                <option value="4">4 — Add</option>
+                <option value="5">5 — Subtract</option>
+                <option value="6">6 — Normal+0x34</option>
+                <option value="7">7 — Add+0x36</option>
+              </select>
+            </label>
+            <label class="bb-only" data-atlas="textureId">Texture 1 ID
+              <input id="edTex1" type="number" />
+            </label>
+            <label class="bb-only multi-only" data-atlas="tex2Id">Texture 2 ID
+              <input id="edTex2" type="number" />
+            </label>
+            <label class="bb-only multi-only" data-atlas="texBlendType1">TexBlendType (F2[10])
+              <select id="edTexBlendType">
+                <option value="0">0 — Multiply RGB</option>
+                <option value="1">1 — Normalize RGB</option>
+                <option value="2">2 — Normalize RGB (2)</option>
+              </select>
+            </label>
+            <label data-atlas="color1">Color 1
+              <input id="edColor1" type="color" value="#ffffff" />
+            </label>
+            <label class="bb-only" data-atlas="color3">Color 3
+              <input id="edColor3" type="color" value="#ffffff" />
+            </label>
+            <label class="bb-only" data-atlas="rgbMultiplier">RGB Mult (P2[0])
+              <input id="edRgbMult" type="number" step="0.05" value="1.0" />
+            </label>
+            <label class="bb-only" data-atlas="alphaMultiplier">Alpha Mult (P2[1])
+              <input id="edAlphaMultP2" type="number" step="0.05" value="1.0" />
+            </label>
+            <label>Alpha Scale (C1)
+              <input id="edAlphaMult" type="number" step="0.05" value="1.0" />
+            </label>
+            <label class="bb-only" data-atlas="width">Scale Mult
+              <input id="edScaleMult" type="number" step="0.05" value="1.0" />
+            </label>
+            <label class="bb-only" data-atlas="bloomColorR">Bloom (F2[4..8])
+              <input id="edBloom" type="number" step="0.05" value="1.0" />
+            </label>
+          </div>
+
+          <div id="pointLightSection" class="light-section hidden">
+            <div class="vec-title">Point Light (A609)</div>
+            <div class="field-grid">
+              <label data-atlas="specularRGBA">Specular Color
+                <input id="edSpecColor" type="color" value="#ffffff" />
+              </label>
+              <label data-atlas="radius">Radius (m)
+                <input id="edLightRadius" type="number" step="0.25" min="0.05" value="6.0" />
+              </label>
+              <label data-atlas="legacyAttenuation">Falloff Mode (F2[0])
+                <select id="edLightFalloff">
+                  <option value="0">0 — InvSq 1/d²-1/R²</option>
+                  <option value="1">1 — Legacy (1-d/R)²</option>
+                </select>
+              </label>
+              <label data-atlas="sharpness">Sharpness (F2[12])
+                <input id="edLightSharpness" type="number" step="0.1" value="1.0" />
+              </label>
+              <label data-atlas="falloffPower">Falloff Power (F2[14])
+                <input id="edLightFalloffPow" type="number" step="0.1" value="1.0" />
+              </label>
+              <label data-atlas="priority">Priority (F2[22])
+                <input id="edLightPriority" type="number" step="1" value="100" />
+              </label>
+            </div>
+            <div class="light-checks">
+              <label class="chk" data-atlas="enableFlicker"><input id="edLightFlicker" type="checkbox" /> Flicker</label>
+              <label class="chk" data-atlas="castShadows"><input id="edLightShadows" type="checkbox" /> Shadows</label>
+              <label class="chk" data-atlas="offsetXYZ"><input id="edLightOffsetOn" type="checkbox" /> Offset ON</label>
+              <label class="chk" data-atlas="renderMaskBit4"><input id="edLightMaskBit4" type="checkbox" /> Mask 0x10</label>
+            </div>
+            <div class="vec-group">
+              <div class="vec-title">Light Offset (X, Y, Z)</div>
+              <div class="vec3">
+                <input id="edLightOffX" type="number" step="0.05" value="0" />
+                <input id="edLightOffY" type="number" step="0.05" value="0" />
+                <input id="edLightOffZ" type="number" step="0.05" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="vec-group">
+            <div class="vec-title">Transform Pos (X, Y, Z)</div>
+            <div class="vec3">
+              <input id="edPosX" type="number" step="0.05" value="0" />
+              <input id="edPosY" type="number" step="0.05" value="0" />
+              <input id="edPosZ" type="number" step="0.05" value="0" />
+            </div>
+          </div>
+
+          <div class="vec-group">
+            <div class="vec-title">Transform Rot (X, Y, Z)</div>
+            <div class="vec3">
+              <input id="edRotX" type="number" step="1" value="0" />
+              <input id="edRotY" type="number" step="1" value="0" />
+              <input id="edRotZ" type="number" step="1" value="0" />
+            </div>
+          </div>
+
+          <div class="ins-actions">
+            <button id="btnApply" class="btn primary">Apply Layer Changes</button>
+          </div>
+
+          <div class="curve-box">
+            <div class="vec-title">Alpha / Color Curve</div>
+            <canvas id="curveCanvas" width="310" height="110"></canvas>
+          </div>
+
+          <details id="atlasSpecBox" class="atlas-spec">
+            <summary>Atlas Spec (Binary Field Map)</summary>
+            <div id="atlasSpecBody" class="atlas-spec-body"></div>
+          </details>
+        </div>
+      </div>
+
+      <div id="tabGraph" class="tab-body">
+        <div class="graph-toolbar">
+          <input id="graphSearch" type="text" placeholder="Filter ActionID / name..." />
+          <button id="btnGraphFit" class="btn mini">Fit</button>
+          <span id="graphZoomLbl" class="mono muted">100%</span>
+        </div>
+        <div class="graph-wrap">
+          <canvas id="graphCanvas"></canvas>
+        </div>
+        <div id="graphDetail" class="graph-detail muted">Click a node to inspect its Action slots</div>
+      </div>
+
+      <div id="tabCode" class="tab-body">
+        <div class="code-switch">
+          <button id="btnCodeJson" class="btn mini primary">FXR JSON</button>
+          <button id="btnCodeXml" class="btn mini">Raw XML</button>
+          <button id="btnCopyJson" class="btn mini">Copy</button>
+        </div>
+        <div id="codeJsonWrap" class="code-pane">
+          <textarea id="rawJsonArea" spellcheck="false"></textarea>
+          <button id="btnApplyJson" class="btn primary dash-btn" style="margin-top:6px;">Compile JSON</button>
+        </div>
+        <div id="codeXmlWrap" class="code-pane hidden">
+          <textarea id="rawXmlArea" spellcheck="false"></textarea>
+          <button id="btnApplyXml" class="btn primary dash-btn" style="margin-top:6px;">Compile XML</button>
+        </div>
+      </div>
+
+      <div id="logBox" class="log-box">Ready. Drop an .fxr file or click "Open .fxr".</div>
+    </aside>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
