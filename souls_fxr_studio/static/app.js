@@ -698,7 +698,7 @@ function renderAtlasSpec(lay) {
     (r) => r.ds3_action.includes(`A${aid}`) || (["603", "604", "605", "606", "608"].includes(aid) && r.bb_action === "FXR2_TAIL")
   );
   if (!rows.length) {
-    body.innerHTML = `<div class="muted" style="padding:4px">Нет записей в Atlas для A${aid}</div>`;
+    body.innerHTML = `<div class="muted" style="padding:4px">No Atlas entries for A${aid}</div>`;
     return;
   }
   const f1 = lay.raw_fields?.f1 || [];
@@ -718,7 +718,7 @@ function renderAtlasSpec(lay) {
       <td><span class="proof-pill ${pCls}">${r.proof_level}</span></td>
     </tr>`;
   }).join("");
-  body.innerHTML = `<table class="atlas-table"><thead><tr><th>Поле</th><th>DS3</th><th>Знач.</th><th>Proof</th></tr></thead><tbody>${htmlRows}</tbody></table>`;
+  body.innerHTML = `<table class="atlas-table"><thead><tr><th>Field</th><th>DS3</th><th>Value</th><th>Proof</th></tr></thead><tbody>${htmlRows}</tbody></table>`;
 }
 
 function selectLayer(idx) {
@@ -897,7 +897,7 @@ async function applyAndPush(pushLive = false) {
   });
   const data = await res.json();
   if (!res.ok) {
-    log(`Ошибка: ${data.detail || res.statusText}`);
+    log(`Error: ${data.detail || res.statusText}`);
     return;
   }
   state.ds3Layers = data.layers || state.ds3Layers;
@@ -905,7 +905,7 @@ async function applyAndPush(pushLive = false) {
   refreshViewports();
   refreshInspect();
   const wsMsg = data.ws_response ? ` | WS: ${data.ws_response.message}` : "";
-  log(`Собрано ${data.compiled_bytes} B для ${data.ds3_id}${wsMsg}`);
+  log(`Compiled ${data.compiled_bytes} B for ${data.ds3_id}${wsMsg}`);
   
 }
 
@@ -941,18 +941,18 @@ document.getElementById("btnClearSolo").addEventListener("click", () => {
 
 document.getElementById("btnPlayPause").addEventListener("click", (e) => {
   state.playing = !state.playing;
-  e.target.textContent = state.playing ? "⏸ Пауза" : "▶ Старт";
+  e.target.textContent = state.playing ? "⏸ Pause" : "▶ Play";
 });
 document.getElementById("btnStep").addEventListener("click", () => {
   state.playing = false;
-  document.getElementById("btnPlayPause").textContent = "▶ Старт";
+  document.getElementById("btnPlayPause").textContent = "▶ Play";
   state.simTime = (state.simTime + 1 / 60) % 5.0;
   document.getElementById("timeSlider").value = state.simTime.toFixed(3);
   document.getElementById("timeLabel").textContent = `${state.simTime.toFixed(2)}s`;
 });
 document.getElementById("timeSlider").addEventListener("input", (e) => {
   state.playing = false;
-  document.getElementById("btnPlayPause").textContent = "▶ Старт";
+  document.getElementById("btnPlayPause").textContent = "▶ Play";
   state.simTime = Number(e.target.value);
   document.getElementById("timeLabel").textContent = `${state.simTime.toFixed(2)}s`;
 });
@@ -1031,7 +1031,7 @@ function renderDashboard() {
   const swEl = document.getElementById("dashSwatches");
   const resEl = document.getElementById("resTableWrap");
   if (!state.inspect) {
-    sumEl.textContent = "Нет загруженного FXR3";
+    sumEl.textContent = "No FXR3 loaded";
     swEl.innerHTML = "";
     resEl.innerHTML = "";
     return;
@@ -1044,7 +1044,7 @@ function renderDashboard() {
     const dot = document.createElement("button");
     dot.className = "swatch-dot";
     dot.style.background = sw.hex;
-    dot.title = `${sw.hex} (L${String(sw.layer_idx).padStart(2, "0")} ${sw.source}) — клик выбрать для Recolor`;
+    dot.title = `${sw.hex} (L${String(sw.layer_idx).padStart(2, "0")} ${sw.source}) — click to pick for Recolor`;
     dot.addEventListener("click", () => {
       document.getElementById("rcColor").value = sw.hex;
     });
@@ -1053,7 +1053,7 @@ function renderDashboard() {
 
   const resources = state.inspect.resources || [];
   if (!resources.length) {
-    resEl.innerHTML = '<div class="muted pad">Внешние ресурсы не найдены</div>';
+    resEl.innerHTML = '<div class="muted pad">No external resources found</div>';
     return;
   }
   const rows = resources.map((r) => {
@@ -1067,13 +1067,13 @@ function renderDashboard() {
       <td><input class="res-new-id mono" type="number" data-rtype="${r.type}" data-oldid="${r.id}" value="${r.id}" /></td>
     </tr>`;
   }).join("");
-  resEl.innerHTML = `<table class="res-table"><thead><tr><th>Тип</th><th>ID</th><th>Исп.</th><th>Новый ID</th></tr></thead><tbody>${rows}</tbody></table>`;
+  resEl.innerHTML = `<table class="res-table"><thead><tr><th>Type</th><th>ID</th><th>Uses</th><th>New ID</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 async function runGlobalTransform(op, params) {
   const xml = document.getElementById("rawXmlArea").value || state.rawXml;
   if (!xml) {
-    log("Сначала конвертируйте или загрузите FXR");
+    log("Convert or load an FXR first");
     return;
   }
   const pushLive = document.getElementById("chkAutoPush").checked;
@@ -1084,7 +1084,7 @@ async function runGlobalTransform(op, params) {
   });
   const d = await res.json();
   if (!res.ok) {
-    log(`Ошибка ${op}: ${d.detail || res.statusText}`);
+    log(`Error ${op}: ${d.detail || res.statusText}`);
     return;
   }
   state.rawXml = d.raw_xml || state.rawXml;
@@ -1098,7 +1098,7 @@ async function runGlobalTransform(op, params) {
   else refreshViewports();
   renderInspectPanels(false);
   const wsMsg = d.ws_response ? ` | WS: ${d.ws_response.message}` : "";
-  log(`Transform [${op}]: изменено ${d.changed_count} полей (${d.compiled_bytes} B)${wsMsg}`);
+  log(`Transform [${op}]: updated ${d.changed_count} fields (${d.compiled_bytes} B)${wsMsg}`);
   
 }
 
@@ -1123,7 +1123,7 @@ async function applyFxrJson() {
   try {
     parsed = JSON.parse(document.getElementById("rawJsonArea").value);
   } catch (e) {
-    log(`Ошибка синтаксиса JSON: ${e.message}`);
+    log(`JSON syntax error: ${e.message}`);
     return;
   }
   const pushLive = document.getElementById("chkAutoPush").checked;
@@ -1134,7 +1134,7 @@ async function applyFxrJson() {
   });
   const d = await res.json();
   if (!res.ok) {
-    log(`Ошибка JSON: ${d.detail || res.statusText}`);
+    log(`JSON error: ${d.detail || res.statusText}`);
     return;
   }
   state.rawXml = d.raw_xml || state.rawXml;
@@ -1146,7 +1146,7 @@ async function applyFxrJson() {
   renderLayers();
   refreshViewports();
   renderInspectPanels(false);
-  log(`JSON скомпилирован: ${d.compiled_bytes} B`);
+  log(`JSON compiled: ${d.compiled_bytes} B`);
   
 }
 
@@ -1159,7 +1159,7 @@ async function exportFxrBinary() {
     body: JSON.stringify({ ds3_id: state.ds3Id, raw_xml: xml }),
   });
   if (!res.ok) {
-    log("Ошибка экспорта .fxr");
+    log("Failed to export .fxr");
     return;
   }
   const blob = await res.blob();
@@ -1169,7 +1169,7 @@ async function exportFxrBinary() {
   a.download = `f${String(state.ds3Id).padStart(9, "0")}.fxr`;
   a.click();
   URL.revokeObjectURL(url);
-  log(`Скачан f${String(state.ds3Id).padStart(9, "0")}.fxr`);
+  log(`Downloaded f${String(state.ds3Id).padStart(9, "0")}.fxr`);
 }
 
 // --- 2D Structure View (Pan/Zoom Canvas Graph) ---
@@ -1313,7 +1313,7 @@ function renderGraphCanvas() {
 function showGraphNodeDetail(nodeData) {
   const box = document.getElementById("graphDetail");
   if (!nodeData) {
-    box.innerHTML = '<span class="muted">Кликните узел графа для просмотра слотов Action</span>';
+    box.innerHTML = '<span class="muted">Click a graph node to inspect its Action slots</span>';
     return;
   }
   const q = (state.graph.filter || "").trim().toLowerCase();
@@ -1322,9 +1322,9 @@ function showGraphNodeDetail(nodeData) {
     return `<span class="act-pill ${hit ? "hit" : ""}">A${a.aid} ${a.name}</span>`;
   }).join("");
   const jumpBtn = nodeData.layer_idx !== null && nodeData.layer_idx !== undefined
-    ? `<button id="btnGraphJumpLayer" class="btn mini primary" style="margin-top:6px;">Открыть L${String(nodeData.layer_idx).padStart(2, "0")} в инспекторе</button>`
+    ? `<button id="btnGraphJumpLayer" class="btn mini primary" style="margin-top:6px;">Open L${String(nodeData.layer_idx).padStart(2, "0")} in Inspector</button>`
     : "";
-  box.innerHTML = `<div><strong>${nodeData.label}</strong> <span class="mono muted">(${nodeData.id})</span></div><div style="margin-top:5px;">${pills || '<span class="muted">Нет экшенов</span>'}</div>${jumpBtn}`;
+  box.innerHTML = `<div><strong>${nodeData.label}</strong> <span class="mono muted">(${nodeData.id})</span></div><div style="margin-top:5px;">${pills || '<span class="muted">No actions</span>'}</div>${jumpBtn}`;
   const jb = document.getElementById("btnGraphJumpLayer");
   if (jb) {
     jb.addEventListener("click", () => {
@@ -1380,7 +1380,7 @@ function initDashboardAndGraphListeners() {
       }
     });
     if (!replacements.length) {
-      log("Нет изменённых ID ресурсов");
+      log("No resource IDs changed");
       return;
     }
     runGlobalTransform("replace_resources", { replacements });
@@ -1410,8 +1410,8 @@ function initDashboardAndGraphListeners() {
         const k = `${inp.dataset.rtype}:${inp.dataset.oldid}`;
         if (k in m) inp.value = m[k];
       });
-      log(`Импортирована карта ресурсов из ${f.name}`);
-    } catch { log("Ошибка чтения JSON карты ресурсов"); }
+      log(`Imported resource map from ${f.name}`);
+    } catch { log("Failed to parse resource map JSON"); }
     e.target.value = "";
   });
 
@@ -1424,7 +1424,7 @@ function initDashboardAndGraphListeners() {
       : document.getElementById("rawXmlArea").value;
     if (navigator.clipboard && txt) {
       await navigator.clipboard.writeText(txt).catch(() => {});
-      log("Скопировано в буфер обмена");
+      log("Copied to clipboard");
     }
   });
 
