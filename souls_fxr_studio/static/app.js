@@ -282,6 +282,7 @@ class FXRViewport {
       if (lay.is_sound || bbAid === 75 || lay.render_aid === "75") return;
       const isModel = (isDS3 && lay.render_aid === "605") || (!isDS3 && (bbAid === 108 || bbAid === 61));
       const isDistort = (isDS3 && lay.render_aid === "607") || (!isDS3 && bbAid === 43);
+      const isLine = (isDS3 && lay.render_aid === "602") || (!isDS3 && bbAid === 66);
       const isGpu = (isDS3 && (lay.render_aid === "10000" || lay.render_aid === "10003")) || (!isDS3 && (bbAid === 10000 || bbAid === 10003));
       const emitterEuler = new THREE.Euler(
         THREE.MathUtils.degToRad(rot[0] || 0),
@@ -467,8 +468,10 @@ class FXRViewport {
           mesh = new THREE.Mesh(dGeo, dMat);
           mesh.visible = (isDS3 && selectedIdx === i);
         } else {
-          texInfo = getTexture(texId ?? 0, gCols, gFrames);
-          tex2Info = tex2Id ? getTexture(tex2Id, 1, 1) : tex2Info;
+          if (!isLine) {
+            texInfo = getTexture(texId ?? 0, gCols, gFrames);
+            tex2Info = tex2Id ? getTexture(tex2Id, 1, 1) : tex2Info;
+          }
           const mat = new THREE.ShaderMaterial({
             vertexShader: _BB_VS,
             fragmentShader: _BB_FS,
@@ -502,6 +505,7 @@ class FXRViewport {
           mesh,
           texInfo,
           isAdd,
+          isLine,
           isGpuSim: false,
           baseCol: colArr,
           colorCurve: lay.color_curve || [],
@@ -569,11 +573,11 @@ class FXRViewport {
       const r3 = _hash01(it.seed + 29) - 0.5;
       let sx0 = 0, sy0 = 0, sz0 = 0;
       const ep = it.emitterParams;
-      if (it.emitterAid === 404 || it.emitterAid === 32 || it.emitterAid === 18) {
+      if (it.emitterAid === 404 || it.emitterAid === 32 || it.emitterAid === 18 || it.emitterAid === 117) {
         sx0 = r1 * (ep[0] ?? 0.2);
         sy0 = r2 * (ep[1] ?? 0.2);
         sz0 = r3 * (ep[2] ?? 0.2);
-      } else if (it.emitterAid === 403 || it.emitterAid === 31) {
+      } else if (it.emitterAid === 403 || it.emitterAid === 31 || it.emitterAid === 8) {
         const rad = (ep[0] ?? 0.1) * (it.emitInside ? Math.cbrt(_hash01(it.seed + 41)) : 1.0);
         const theta = _hash01(it.seed + 3) * Math.PI * 2;
         const phi = Math.acos(2 * _hash01(it.seed + 7) - 1);
@@ -603,8 +607,10 @@ class FXRViewport {
       const pz = spawnVec.z + vz * it.speed * ageSec;
       it.mesh.position.set(px, py, pz);
 
-      const sx = Math.max(0.02, evalScalarCurve(it.sxCurve, it.baseSx, age));
-      const sy = Math.max(0.02, evalScalarCurve(it.syCurve, it.baseSy, age));
+      const rawSx = evalScalarCurve(it.sxCurve, it.baseSx, age);
+      const rawSy = evalScalarCurve(it.syCurve, it.baseSy, age);
+      const sx = it.isLine ? Math.max(0.008, rawSx) : Math.max(0.02, rawSx);
+      const sy = it.isLine ? Math.max(0.06, rawSy) : Math.max(0.02, rawSy);
       it.mesh.scale.set(sx, sy, 1);
 
       const rgba = evalColorCurve(it.colorCurve, it.baseCol, age);

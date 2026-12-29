@@ -74,6 +74,7 @@ ACTION_NAMES: dict[int, str] = {
     133: "Group Timer",
     199: "StateConfigMap",
     300: "Periodic Emitter",
+    301: "Equal-Dist Spawner",
     399: "Single Spawn",
     400: "Point Emitter",
     401: "Disk Emitter",
@@ -81,6 +82,7 @@ ACTION_NAMES: dict[int, str] = {
     404: "Box Emitter",
     500: "Zero Spread",
     501: "Cone Spread",
+    602: "Line / Streak",
     603: "Billboard",
     604: "MultiTex Billboard",
     605: "3D Model (FLVER)",
@@ -95,7 +97,7 @@ ACTION_NAMES: dict[int, str] = {
     10500: "Root Flags",
 }
 
-RENDER_AIDS = {"603", "604", "605", "606", "607", "608", "609", "10000", "10003", "132"}
+RENDER_AIDS = {"602", "603", "604", "605", "606", "607", "608", "609", "10000", "10003", "132"}
 
 ET.register_namespace("xsi", bb_to_ds3.XSI_NS)
 ET.register_namespace("xsd", bb_to_ds3.XSD_NS)
@@ -246,8 +248,8 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
             bz = _extract_bb_arg_val(emit_args[3], 0.2) if len(emit_args) > 3 else 0.2
             spread_angle = _extract_bb_arg_val(emit_args[4], 0.0) if len(emit_args) > 4 else 0.0
             speed = _extract_bb_arg_val(emit_args[6], 0.0) if len(emit_args) > 6 else 0.0
-            dir_mode = int(_extract_bb_arg_val(emit_args[9], 0)) if len(emit_args) > 9 else 0
-            emit_inside = int(_extract_bb_arg_val(emit_args[13], 1)) if len(emit_args) > 13 else 1
+            emit_inside = int(_extract_bb_arg_val(emit_args[9], 1)) if len(emit_args) > 9 else 1
+            dir_mode = int(_extract_bb_arg_val(emit_args[13], 0)) if len(emit_args) > 13 else 0
             emit_params = [bx, by, bz]
         elif emit_aid == 18:
             bx = _extract_bb_arg_val(emit_args[1], 0.2) if len(emit_args) > 1 else 0.2
@@ -257,6 +259,21 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
             emit_inside = int(_extract_bb_arg_val(emit_args[7], 1)) if len(emit_args) > 7 else 1
             dir_mode = int(_extract_bb_arg_val(emit_args[8], 0)) if len(emit_args) > 8 else 0
             emit_params = [bx, by, bz]
+        elif emit_aid == 117:
+            bx = _extract_bb_arg_val(emit_args[1], 0.0) if len(emit_args) > 1 else 0.0
+            by = _extract_bb_arg_val(emit_args[2], 0.0) if len(emit_args) > 2 else 0.0
+            bz = _extract_bb_arg_val(emit_args[3], 0.0) if len(emit_args) > 3 else 0.0
+            spread_angle = _extract_bb_arg_val(emit_args[4], 0.0) if len(emit_args) > 4 else 0.0
+            speed = _extract_bb_arg_val(emit_args[6], 0.0) if len(emit_args) > 6 else 0.0
+            emit_inside = int(_extract_bb_arg_val(emit_args[9], 1)) if len(emit_args) > 9 else 1
+            dir_mode = int(_extract_bb_arg_val(emit_args[12], 0)) if len(emit_args) > 12 else 0
+            emit_params = [bx, by, bz]
+        elif emit_aid == 8:
+            rad = _extract_bb_arg_val(emit_args[1], 0.1) if len(emit_args) > 1 else 0.1
+            spread_angle = _extract_bb_arg_val(emit_args[2], 0.0) if len(emit_args) > 2 else 0.0
+            dir_mode = int(_extract_bb_arg_val(emit_args[6], 0)) if len(emit_args) > 6 else 0
+            emit_inside = int(_extract_bb_arg_val(emit_args[7], 1)) if len(emit_args) > 7 else 1
+            emit_params = [rad]
         else:
             emit_params = [_extract_bb_arg_val(x, 0.0) for x in emit_args[:6]]
 
@@ -367,6 +384,54 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
             if len(args) > 17:
                 sort_bias = _extract_bb_arg_val(args[17], 0.0)
             _tail(47)
+        elif app_aid == 66:
+            life = _extract_bb_arg_val(args[1], 1.0) if len(args) > 1 else 1.0
+            raw_bm = int(_extract_bb_arg_val(args[2], 4)) if len(args) > 2 else 4
+            bm = 4 if raw_bm == 0 else raw_bm
+            scale_x_curve = _extract_bb_scalar_curve(args[9] if len(args) > 9 else None, 0.005)
+            scale_y_curve = _extract_bb_scalar_curve(args[10] if len(args) > 10 else None, 0.1)
+            scale = [
+                scale_x_curve[0]["v"] if scale_x_curve else 0.005,
+                scale_y_curve[0]["v"] if scale_y_curve else 0.1,
+            ]
+            if len(args) > 5:
+                color, color_curve = _extract_bb_rgba_peak(args[5])
+            if len(args) > 12:
+                sort_bias = _extract_bb_arg_val(args[12], 0.0)
+            _tail(21)
+        elif app_aid == 27:
+            tex1 = int(_extract_bb_arg_val(args[1], 0)) if len(args) > 1 else 0
+            life = _extract_bb_arg_val(args[2], 1.0) if len(args) > 2 else 1.0
+            raw_bm = int(_extract_bb_arg_val(args[3], 4)) if len(args) > 3 else 4
+            bm = 4 if raw_bm == 0 else raw_bm
+            scale_x_curve = _extract_bb_scalar_curve(args[4] if len(args) > 4 else None, 1.0)
+            scale_y_curve = scale_x_curve
+            scale = [
+                scale_x_curve[0]["v"] if scale_x_curve else 1.0,
+                scale_y_curve[0]["v"] if scale_y_curve else 1.0,
+            ]
+            if len(args) > 6:
+                color, color_curve = _extract_bb_rgba_peak(args[6])
+            if len(args) > 16:
+                sort_bias = _extract_bb_arg_val(args[16], 0.0)
+            _tail(22)
+        elif app_aid == 20:
+            tex1 = int(_extract_bb_arg_val(args[0], 0)) if len(args) > 0 else 0
+            scale_x_curve = _extract_bb_scalar_curve(args[1] if len(args) > 1 else None, 1.0)
+            scale_y_curve = _extract_bb_scalar_curve(args[2] if len(args) > 2 else None, scale_x_curve[0]["v"])
+            scale = [
+                scale_x_curve[0]["v"] if scale_x_curve else 1.0,
+                scale_y_curve[0]["v"] if scale_y_curve else 1.0,
+            ]
+            raw_bm = int(_extract_bb_arg_val(args[4], 4)) if len(args) > 4 else 4
+            bm = 4 if raw_bm == 0 else raw_bm
+            if len(args) > 5:
+                color, color_curve = _extract_bb_rgba_peak(args[5])
+            grid_cols = max(1, int(_extract_bb_arg_val(args[6], 1))) if len(args) > 6 else 1
+            grid_frames = max(1, int(_extract_bb_arg_val(args[7], 1))) if len(args) > 7 else 1
+            if len(args) > 14:
+                sort_bias = _extract_bb_arg_val(args[14], 0.0)
+            _tail(28 if len(args) >= 48 else 23)
         elif app_aid == 43:
             tex1 = int(_extract_bb_arg_val(args[14], 0)) if len(args) > 14 else 0
             tex2 = int(_extract_bb_arg_val(args[18], 0)) if len(args) > 18 else 0
@@ -443,7 +508,7 @@ def _serialize_bb_layers(raw_layers: list[dict]) -> list[dict[str, Any]]:
         is_sound = (app_aid == 75) or (lay.get("node_kind") == "sound")
         is_single = (
             lay.get("node_kind") in ("single", "spawner_child")
-            or app_aid in (59, 61, 43, 24, 75, 10000, 10003)
+            or app_aid in (59, 20, 61, 43, 24, 75, 10000, 10003)
         )
         eff_life = abs(life) if abs(life) > 0.05 else 2.0
         if is_single and abs(life) <= 1.05 and color_curve and color_curve[-1]["t"] > 0.05:
@@ -602,13 +667,19 @@ def _parse_ds3_layers(root: ET.Element) -> list[dict[str, Any]]:
         is_light = False
         light_info: dict[str, Any] | None = None
 
-        if aid in ("603", "604", "605", "606", "607", "608", "10000"):
+        if aid in ("602", "603", "604", "605", "606", "607", "608", "10000"):
             if len(p2) > 0:
                 rgb_mult, _ = _read_prop_scalar(p2[0], 1.0)
             if len(p2) > 1:
                 alpha_mult_val, _ = _read_prop_scalar(p2[1], 1.0)
 
-        if aid == "603":
+        if aid == "602":
+            bm = int(f1[0]) if len(f1) > 0 else 4
+            color1, c1_curve = _read_prop_rgba(p1[2]) if len(p1) > 2 else ([1.0, 1.0, 1.0, 1.0], [])
+            sx, scale_x_curve = _read_prop_scalar(p1[6], 0.005) if len(p1) > 6 else (0.005, [{"t": 0.0, "v": 0.005}])
+            sy, scale_y_curve = _read_prop_scalar(p1[7], 0.1) if len(p1) > 7 else (0.1, [{"t": 0.0, "v": 0.1}])
+            scale = [sx * node_sx, sy * node_sy]
+        elif aid == "603":
             tex1 = int(f1[1]) if len(f1) > 1 else None
             bm = int(f1[3]) if len(f1) > 3 else 4
             if len(f1) > 9 and int(f1[8]) > 1:
@@ -689,7 +760,7 @@ def _parse_ds3_layers(root: ET.Element) -> list[dict[str, Any]]:
             bm = int(f1[1]) if len(f1) > 1 else 4
             color1, c1_curve = _read_prop_rgba(p1[2]) if len(p1) > 2 else ([1.0, 1.0, 1.0, 1.0], [])
 
-        if len(f2) > 8 and int(f2[4]) == 1 and aid in ("603", "604", "605", "606", "607", "608", "10000"):
+        if len(f2) > 8 and int(f2[4]) == 1 and aid in ("602", "603", "604", "605", "606", "607", "608", "10000"):
             bloom_color = [f2[5], f2[6], f2[7]]
             bloom = max(bloom_color)
         if len(f2) > 10:
@@ -721,6 +792,13 @@ def _parse_ds3_layers(root: ET.Element) -> list[dict[str, Any]]:
                 iv, _ = _read_prop_scalar(cp1[0], 1.0)
                 if 0.005 < iv < 100.0:
                     rate = round(1.0 / iv, 3)
+        elif "301" in acts:
+            af1_301 = [float(v.attrib.get("Value", "0")) for v in acts["301"].findall("Fields1/FFXField")]
+            if af1_301 and int(af1_301[0]) > 0:
+                max_count = int(af1_301[0])
+            cp1 = acts["301"].findall("Properties1/FFXProperty")
+            step_dist = _read_prop_scalar(cp1[0], 0.25)[0] if cp1 else 0.25
+            rate = round(1.0 / max(0.05, step_dist * 0.25), 3)
         else:
             is_single = True
             max_count = 1

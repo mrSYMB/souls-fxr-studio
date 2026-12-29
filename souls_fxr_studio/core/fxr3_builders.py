@@ -311,6 +311,16 @@ def build_action(action_id: int) -> FFXActionCall:
             fields1=[f_int(1), f_int(1)],
         )
 
+    if aid == 301:
+        return FFXActionCall(
+            action_id=301,
+            unk02=False,
+            unk03=True,
+            unk04=1,
+            properties1=[p_flt(0.25), p_empty(16, 4), p_flt(-1.0)],
+            fields1=[f_int(-1), f_int(1)],
+        )
+
     if aid == 399:
         return FFXActionCall(action_id=399, unk02=False, unk03=True, unk04=2)
 
@@ -357,6 +367,31 @@ def build_action(action_id: int) -> FFXActionCall:
             unk03=True,
             unk04=1,
             properties1=[p_empty(0, 0), p_empty(0, 0)],
+        )
+
+    if aid == 602:
+        return FFXActionCall(
+            action_id=602,
+            unk02=False,
+            unk03=True,
+            unk04=0,
+            properties1=_empty_props(
+                9,
+                {
+                    0: p_empty(16, 4),
+                    1: p_empty(16, 4),
+                    2: p_rgba(1.0, 1.0, 1.0, 1.0),
+                    3: p_empty(19, 7),
+                    4: p_empty(19, 7),
+                    5: p_rgba(0.0, 0.0, 0.0, 1.0),
+                    6: p_flt(0.005),
+                    7: p_flt(0.1),
+                    8: p_empty(19, 7),
+                },
+            ),
+            properties2=_std_p2(7),
+            fields1=[f_int(4), f_int(-1)],
+            fields2=_std_f2(30),
         )
 
     if aid == 603:

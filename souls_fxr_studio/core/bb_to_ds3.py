@@ -673,22 +673,36 @@ def extract_bb_layers(fxr_path: Path | None = None, *, data: bytes | None = None
             })
             return
 
-        # Periodic cluster emitters E37:2023 / E37:2032
-        if cls == 37 and fid in (2023, 2032):
+        # Periodic / Equal-Distance cluster emitters E37:2023 / E37:2032 / E37:2034
+        if cls == 37 and fid in (2023, 2032, 2034):
             args = get_args(off)
+            is_eq_dist = (fid == 2034)
             if fid == 2023:
                 interval = get_scalar(args[8], 1.0) if len(args) > 8 else 1.0
                 max_c = get_int(args[10], -1) if len(args) > 10 else -1
-            else:
+                delay = 0.0
+                spawn_count = -1
+                duration = -0.016667
+            elif fid == 2032:
                 interval = get_scalar(args[9], 0.5) if len(args) > 9 else 0.5
                 max_c = get_int(args[14], -1) if len(args) > 14 else -1
+                delay = 0.0
+                spawn_count = -1
+                duration = -0.016667
+            else:  # 2034 (Equal-Distance)
+                interval = 0.016667
+                max_c = get_int(args[14], -1) if len(args) > 14 else -1
+                delay = get_scalar(args[8], 0.0) if len(args) > 8 else 0.0
+                spawn_count = get_int(args[10], -1) if len(args) > 10 else -1
+                duration = get_scalar(args[11], -0.016667) if len(args) > 11 else -0.016667
             ctrl = {
                 "e37_id": fid,
                 "interval": max(interval, 0.016667),
                 "max_concurrent": max_c,
-                "spawn_count": -1,
-                "delay": 0.0,
-                "duration": -0.016667,
+                "spawn_count": spawn_count,
+                "delay": delay,
+                "duration": duration,
+                "equal_distance": is_eq_dist,
             }
             apps = []
             em = None
@@ -697,6 +711,7 @@ def extract_bb_layers(fxr_path: Path | None = None, *, data: bytes | None = None
             rand_tr = ctx.get("rand_transform")
             node_rot = ctx.get("node_rot")
             spawner_rot = ctx.get("spawner_rot")
+            sub_groups = []
             for co in po:
                 if co not in by_off:
                     continue
@@ -704,9 +719,9 @@ def extract_bb_layers(fxr_path: Path | None = None, *, data: bytes | None = None
                 if cfn["class"] != 38:
                     continue
                 caid = cfn.get("id", -1)
-                if caid in (71, 70, 108, 24):
+                if caid in (71, 70, 108, 24, 66, 27):
                     apps.append(make_act(co))
-                elif caid in (28, 30, 31, 32):
+                elif caid in (28, 30, 31, 32, 117):
                     em = make_act(co)
                 elif caid in (105, 64, 55, 60, 84):
                     mov = make_act(co)
@@ -718,6 +733,8 @@ def extract_bb_layers(fxr_path: Path | None = None, *, data: bytes | None = None
                     node_rot = make_act(co)
                 elif caid == 34:
                     spawner_rot = make_act(co)
+                elif is_eq_dist and caid in (14, 79, 87):
+                    sub_groups.append(co)
             for app in apps:
                 layers.append({
                     "node_kind": "cluster",
@@ -730,6 +747,8 @@ def extract_bb_layers(fxr_path: Path | None = None, *, data: bytes | None = None
                     "spawner_rot": spawner_rot,
                     "node_rot": node_rot,
                 })
+            for sg_off in sub_groups:
+                walk_node(sg_off, ctx)
             return
 
         # Burst / Periodic Sub-Effect Spawner E37:2031
@@ -742,7 +761,7 @@ def extract_bb_layers(fxr_path: Path | None = None, *, data: bytes | None = None
                 co = po[idx]
                 if co in by_off and by_off[co]["class"] == 38:
                     caid = by_off[co].get("id", -1)
-                    if caid in (4, 10, 18):
+                    if caid in (4, 8, 10, 18):
                         sp_em = make_act(co)
                     elif caid == 34:
                         sp_rot = make_act(co)
@@ -832,7 +851,7 @@ def extract_bb_layers(fxr_path: Path | None = None, *, data: bytes | None = None
             has_app = False
             if len(po) > 4 and po[4] in by_off and by_off[po[4]]["class"] == 38:
                 app_id = by_off[po[4]].get("id", -1)
-                if app_id in (59, 61, 43, 107, 40, 24, 10000, 10003):
+                if app_id in (59, 20, 61, 43, 107, 40, 24, 10000, 10003):
                     has_app = True
                     layers.append({
                         "node_kind": "spawner_child" if sp else "single",
@@ -879,7 +898,7 @@ def extract_bb_layers(fxr_path: Path | None = None, *, data: bytes | None = None
             continue
         if fn["class"] == 37:
             fid = fn.get("id", -1)
-            if fid in (2117, -1, 2023, 2032, 2031, 2101, 2102) or fid >= 10000:
+            if fid in (2117, -1, 2023, 2032, 2034, 2031, 2101, 2102) or fid >= 10000:
                 walk_node(off, base_ctx)
     return layers
 
@@ -1335,6 +1354,8 @@ def translate_fxr2_bytes(
     tmpl_a60 = fxr3_builders.build_action_xml(60)
     tmpl_a83 = fxr3_builders.build_action_xml(83)
     tmpl_a132 = fxr3_builders.build_action_xml(132)
+    tmpl_a301 = fxr3_builders.build_action_xml(301)
+    tmpl_a602 = fxr3_builders.build_action_xml(602)
 
     def _layer_sort_key(orig_idx: int, layer: dict) -> tuple[int, float, int, int]:
         l_app = layer["appearance"]
@@ -1351,6 +1372,15 @@ def translate_fxr2_bytes(
         elif l_aid == 59:
             sb = get_scalar(l_args[17], 0.0) if len(l_args) > 17 else 0.0
             bb_bm = get_int(l_args[7], 4)
+        elif l_aid == 66:
+            sb = get_scalar(l_args[12], 0.0) if len(l_args) > 12 else 0.0
+            bb_bm = get_int(l_args[2], 4)
+        elif l_aid == 27:
+            sb = get_scalar(l_args[16], 0.0) if len(l_args) > 16 else 0.0
+            bb_bm = get_int(l_args[3], 4)
+        elif l_aid == 20:
+            sb = get_scalar(l_args[14], 0.0) if len(l_args) > 14 else 0.0
+            bb_bm = get_int(l_args[4], 4)
         elif l_aid == 43:
             sb = get_scalar(l_args[21], 0.0) if len(l_args) > 21 else 0.0
             bb_bm = get_int(l_args[17], 4)
@@ -1633,6 +1663,17 @@ def translate_fxr2_bytes(
             life = ctrl.get("life", -0.0333333351)
             if life <= 0.0:
                 life = -0.0333333351
+        elif aid == 66:
+            sort_bias = get_scalar(args[12], 0.0) if len(args) > 12 else 0.0
+            life = get_scalar(args[1], 1.0)
+        elif aid == 27:
+            sort_bias = get_scalar(args[16], 0.0) if len(args) > 16 else 0.0
+            life = get_scalar(args[2], 1.0)
+        elif aid == 20:
+            sort_bias = get_scalar(args[14], 0.0) if len(args) > 14 else 0.0
+            life = ctrl.get("life", -0.0333333351)
+            if life <= 0.0:
+                life = -0.0333333351
         elif aid == 43:
             sort_bias = get_scalar(args[21], 0.0) if len(args) > 21 else 0.0
             life = ctrl.get("life", -0.0333333351)
@@ -1673,15 +1714,17 @@ def translate_fxr2_bytes(
         speed = 0.0
         spread_angle = 0.0
         speed_prop = {"cls": 0, "type": "empty"}
-        sx_mult = 1.0
-        sy_mult = 1.0
-        sz_mult = 1.0
+        sx_prop = {"cls": 0, "type": "empty"}
+        sy_prop = {"cls": 0, "type": "empty"}
+        sz_prop = {"cls": 0, "type": "empty"}
         em_uniform_scale = 0
         em_dir_mode = 0
         em_color = {"cls": 0, "type": "empty"}
         use_box = False
         use_sphere = False
         use_disk = False
+        use_equal_distance = bool(ctrl.get("equal_distance"))
+        step_dist_prop: dict = {"cls": 0, "type": "empty"}
         disk_radius_prop = {"cls": 0, "type": "empty"}
         disk_dist_val = 0.0
         sphere_radius_prop = {"cls": 0, "type": "empty"}
@@ -1696,11 +1739,11 @@ def translate_fxr2_bytes(
                 if len(ea) > 3:
                     speed_prop = ea[3]
                     speed = get_scalar(speed_prop, 0.0)
-                sx_mult = get_scalar(ea[4], 1.0) if len(ea) > 4 else 1.0
-                sy_mult = get_scalar(ea[5], 1.0) if len(ea) > 5 else 1.0
+                sx_prop = ea[4] if len(ea) > 4 else {"cls": 0, "type": "empty"}
+                sy_prop = ea[5] if len(ea) > 5 else {"cls": 0, "type": "empty"}
                 em_dir_mode = get_int(ea[6], 0) if len(ea) > 6 else 0
                 em_uniform_scale = get_int(ea[7], 0) if len(ea) > 7 else 0
-                sz_mult = get_scalar(ea[8], 1.0) if len(ea) > 8 else 1.0
+                sz_prop = ea[8] if len(ea) > 8 else {"cls": 0, "type": "empty"}
                 if len(ea) > 9:
                     em_color = ea[9]
             elif em["aid"] == 30:
@@ -1710,11 +1753,11 @@ def translate_fxr2_bytes(
                 if len(ea) > 4:
                     speed_prop = ea[4]
                     speed = get_scalar(speed_prop, 0.0)
-                sx_mult = get_scalar(ea[5], 1.0) if len(ea) > 5 else 1.0
-                sy_mult = get_scalar(ea[6], 1.0) if len(ea) > 6 else 1.0
+                sx_prop = ea[5] if len(ea) > 5 else {"cls": 0, "type": "empty"}
+                sy_prop = ea[6] if len(ea) > 6 else {"cls": 0, "type": "empty"}
                 em_dir_mode = get_int(ea[7], 0) if len(ea) > 7 else 0
                 em_uniform_scale = get_int(ea[8], 0) if len(ea) > 8 else 0
-                sz_mult = get_scalar(ea[10], 1.0) if len(ea) > 10 else 1.0
+                sz_prop = ea[10] if len(ea) > 10 else {"cls": 0, "type": "empty"}
                 disk_inside = get_int(ea[11], 1) if len(ea) > 11 else 1
                 disk_dist_val = 0.0 if disk_inside else -1.0
                 if len(ea) > 12:
@@ -1727,10 +1770,10 @@ def translate_fxr2_bytes(
                 if len(ea) > 4:
                     speed_prop = ea[4]
                     speed = get_scalar(speed_prop, 0.0)
-                sx_mult = get_scalar(ea[5], 1.0) if len(ea) > 5 else 1.0
-                sy_mult = get_scalar(ea[6], 1.0) if len(ea) > 6 else 1.0
+                sx_prop = ea[5] if len(ea) > 5 else {"cls": 0, "type": "empty"}
+                sy_prop = ea[6] if len(ea) > 6 else {"cls": 0, "type": "empty"}
                 em_uniform_scale = get_int(ea[8], 0) if len(ea) > 8 else 0
-                sz_mult = get_scalar(ea[9], 1.0) if len(ea) > 9 else 1.0
+                sz_prop = ea[9] if len(ea) > 9 else {"cls": 0, "type": "empty"}
                 sphere_emit_inside = get_int(ea[10], 1) if len(ea) > 10 else 1
                 if len(ea) > 11:
                     em_color = ea[11]
@@ -1745,12 +1788,14 @@ def translate_fxr2_bytes(
                 if len(ea) > 6:
                     speed_prop = ea[6]
                     speed = get_scalar(speed_prop, 0.0)
-                sx_mult = get_scalar(ea[7], 1.0) if len(ea) > 7 else 1.0
-                sy_mult = get_scalar(ea[8], 1.0) if len(ea) > 8 else 1.0
-                em_dir_mode = get_int(ea[9], 0) if len(ea) > 9 else 0
+                sx_prop = ea[7] if len(ea) > 7 else {"cls": 0, "type": "empty"}
+                sy_prop = ea[8] if len(ea) > 8 else {"cls": 0, "type": "empty"}
+                # Proven in bb_eboot.elf Box_compile (0x285a5e0) & Box_spawn (0x285ad28/0x285ae14):
+                # ea[9] -> +0x88 (bool spawn_inside), ea[13] -> +0x8c (enum dir_mode 0..6)
+                spawn_inside = get_int(ea[9], 1) if len(ea) > 9 else 1
                 em_uniform_scale = get_int(ea[10], 0) if len(ea) > 10 else 0
-                sz_mult = get_scalar(ea[12], 1.0) if len(ea) > 12 else 1.0
-                spawn_inside = get_int(ea[13], 1) if len(ea) > 13 else 1
+                sz_prop = ea[12] if len(ea) > 12 else {"cls": 0, "type": "empty"}
+                em_dir_mode = get_int(ea[13], 0) if len(ea) > 13 else 0
                 if len(ea) > 14:
                     em_color = ea[14]
             elif em["aid"] == 4:
@@ -1772,6 +1817,36 @@ def translate_fxr2_bytes(
                 spread_angle = get_scalar(ea[4], 0.0) if len(ea) > 4 else 0.0
                 spawn_inside = get_int(ea[7], 1) if len(ea) > 7 else 1
                 em_dir_mode = get_int(ea[8], 0) if len(ea) > 8 else 0
+            elif em["aid"] == 8:
+                use_sphere = True
+                sphere_radius_prop = ea[1] if len(ea) > 1 else {"cls": 0, "type": "empty"}
+                spread_angle = get_scalar(ea[2], 0.0) if len(ea) > 2 else 0.0
+                em_dir_mode = get_int(ea[6], 0) if len(ea) > 6 else 0
+                sphere_emit_inside = get_int(ea[7], 1) if len(ea) > 7 else 1
+            elif em["aid"] == 117:
+                use_equal_distance = True
+                bdims = [
+                    ea[1] if len(ea) > 1 else {"cls": 0, "type": "empty"},
+                    ea[2] if len(ea) > 2 else {"cls": 0, "type": "empty"},
+                    ea[3] if len(ea) > 3 else {"cls": 0, "type": "empty"},
+                ]
+                if any(_is_nondefault_prop(d, 0.0) for d in bdims):
+                    use_box = True
+                    box_dims = bdims
+                spread_angle = get_scalar(ea[4], 0.0) if len(ea) > 4 else 0.0
+                if len(ea) > 6:
+                    speed_prop = ea[6]
+                    speed = get_scalar(speed_prop, 0.0)
+                sx_prop = ea[7] if len(ea) > 7 else {"cls": 0, "type": "empty"}
+                sy_prop = ea[8] if len(ea) > 8 else {"cls": 0, "type": "empty"}
+                spawn_inside = get_int(ea[9], 1) if len(ea) > 9 else 1
+                em_uniform_scale = get_int(ea[10], 0) if len(ea) > 10 else 0
+                sz_prop = ea[11] if len(ea) > 11 else {"cls": 0, "type": "empty"}
+                em_dir_mode = get_int(ea[12], 0) if len(ea) > 12 else 0
+                if len(ea) > 13:
+                    step_dist_prop = ea[13]
+                if len(ea) > 14:
+                    em_color = ea[14]
 
         is_inf_life = (life <= 0.0)
         if is_inf_life:
@@ -1809,6 +1884,22 @@ def translate_fxr2_bytes(
                     pos = list(actions_el).index(act)
                     actions_el.remove(act)
                     actions_el.insert(pos, copy.deepcopy(tmpl_a399))
+                elif use_equal_distance and tmpl_a301 is not None:
+                    n301 = copy.deepcopy(tmpl_a301)
+                    p301 = n301.findall("Properties1/FFXProperty")
+                    f301 = n301.findall("Fields1/FFXField")
+                    if step_dist_prop.get("type") != "empty":
+                        encode_bb_scalar_or_curve(p301[0], step_dist_prop)
+                    else:
+                        set_scalar_float_prop(p301[0], 0.25)
+                    set_empty_prop(p301[1], 16, 4)
+                    total_em = -1.0 if is_inf_life else float(ctrl.get("spawn_count", -1))
+                    set_scalar_float_prop(p301[2], total_em)
+                    f301[0].set("Value", str(max_c))
+                    f301[1].set("Value", "1")
+                    pos = list(actions_el).index(act)
+                    actions_el.remove(act)
+                    actions_el.insert(pos, n301)
                 else:
                     set_scalar_float_prop(p1[0], interval)
                     set_scalar_float_prop(p1[1], 1.0)
@@ -1898,10 +1989,12 @@ def translate_fxr2_bytes(
                     set_scalar_float_prop(p1[0], 0.0)
                 else:
                     encode_bb_scalar_or_curve(p1[0], speed_prop)
-                set_scalar_float_prop(p1[1], sx_mult)
-                set_scalar_float_prop(p1[2], sy_mult)
-                if len(p1) > 3:
-                    set_scalar_float_prop(p1[3], sz_mult)
+                for pi, sprop in ((1, sx_prop), (2, sy_prop), (3, sz_prop)):
+                    if len(p1) > pi:
+                        if sprop.get("type") == "empty":
+                            set_scalar_float_prop(p1[pi], 1.0)
+                        else:
+                            encode_bb_scalar_or_curve(p1[pi], sprop)
                 if em_color.get("type") in ("rgba_linear", "rgba"):
                     encode_bb_rgba(p1[4], em_color)
                 else:
@@ -2024,6 +2117,125 @@ def translate_fxr2_bytes(
 
                     apply_fxr2_tail_to_f2_p2(args, tail_start, f2, p2)
                     summary.append(f"[{out_idx:02d}/bb{orig_idx:02d}] A{aid}->A603 tex={bb_tex}->{ds3_tex} blend={bb_blend}->{blend} sb={sort_bias:+.1f}")
+                elif aid == 66 and tmpl_a602 is not None:
+                    a602 = copy.deepcopy(tmpl_a602)
+                    mf1 = a602.findall("Fields1/FFXField")
+                    mf2 = a602.findall("Fields2/FFXField")
+                    mp1 = a602.findall("Properties1/FFXProperty")
+                    mp2 = a602.findall("Properties2/FFXProperty")
+                    bb_blend = get_int(args[2], 4) if len(args) > 2 else 4
+                    blend = BB_TO_DS3_BLEND.get(bb_blend, bb_blend)
+                    mf1[0].set("Value", str(blend))
+                    mf1[1].set("Value", "-1")
+                    if len(args) > 3 and _is_nondefault_prop(args[3], 1.0):
+                        encode_bb_scalar_or_curve(mp1[0], args[3])
+                    else:
+                        set_empty_prop(mp1[0], 16, 4)
+                    if len(args) > 4 and _is_nondefault_prop(args[4], 1.0):
+                        encode_bb_scalar_or_curve(mp1[1], args[4])
+                    else:
+                        set_empty_prop(mp1[1], 16, 4)
+                    encode_bb_rgba(mp1[2], args[5] if len(args) > 5 else None)
+                    set_empty_prop(mp1[3], 19, 7)
+                    set_empty_prop(mp1[4], 19, 7)
+                    if len(args) > 11 and args[11].get("type") in ("rgba_linear", "rgba"):
+                        encode_bb_rgba(mp1[5], args[11])
+                    else:
+                        set_rgba_const_prop(mp1[5], 0.0, 0.0, 0.0, 1.0)
+                    if len(args) > 9 and args[9].get("type") != "empty":
+                        encode_bb_scalar_or_curve(mp1[6], args[9])
+                    if len(args) > 10 and args[10].get("type") != "empty":
+                        encode_bb_scalar_or_curve(mp1[7], args[10])
+                    set_empty_prop(mp1[8], 19, 7)
+                    apply_fxr2_tail_to_f2_p2(args, 21, mf2, mp2)
+                    pos = list(actions_el).index(act)
+                    actions_el.remove(act)
+                    actions_el.insert(pos, a602)
+                    summary.append(f"[{out_idx:02d}/bb{orig_idx:02d}] A66->A602 blend={bb_blend}->{blend} sb={sort_bias:+.1f}")
+                elif aid == 27:
+                    bb_tex = get_int(args[1], 0) if len(args) > 1 else 0
+                    ds3_tex = tpf_remap.get(bb_tex, bb_tex)
+                    bb_blend = get_int(args[3], 4) if len(args) > 3 else 4
+                    blend = BB_TO_DS3_BLEND.get(bb_blend, bb_blend)
+                    dfade = get_scalar(args[15], -1.0) if len(args) > 15 else -1.0
+
+                    f1[0].set("Value", "1")
+                    f1[1].set("Value", str(ds3_tex))
+                    f1[3].set("Value", str(blend))
+                    f1[4].set(f"{{{XSI_NS}}}type", "FFXFieldFloat")
+                    f1[4].set("Value", "1.0")
+                    f1[5].set(f"{{{XSI_NS}}}type", "FFXFieldFloat")
+                    f1[5].set("Value", "1.0")
+                    f1[6].set("Value", "1")
+                    f1[7].set("Value", "0")
+                    f1[8].set("Value", "1")
+                    f1[9].set("Value", "1")
+                    f1[10].set("Value", "0")
+                    f1[14].set("Value", "1" if dfade >= 0.0 else "0")
+                    f1[15].set("Value", "0")
+                    f1[16].set("Value", "0")
+
+                    f2 = act.findall("Fields2/FFXField")
+                    p2 = act.findall("Properties2/FFXProperty")
+                    for clr_i in (1, 11, 16, 17, 18, 19, 20):
+                        if len(p1) > clr_i:
+                            set_empty_prop(p1[clr_i], 0, 0)
+                    size_arg = args[4] if len(args) > 4 else {"type": "empty"}
+                    encode_bb_scalar_or_curve(p1[3], size_arg)
+                    encode_bb_scalar_or_curve(p1[4], size_arg)
+                    col_bm = get_int(args[41], 0) if len(args) > 41 else 0
+                    set_empty_prop(p1[6], 19, 7)
+                    rgba_arg = args[6] if len(args) > 6 else None
+                    rand_rgba_arg = args[7] if len(args) > 7 else None
+                    encode_bb_rgba_for_ds3_ps(p1[5], p1[7], rgba_arg, col_bm, rand_rgba=rand_rgba_arg)
+                    apply_fxr2_tail_to_f2_p2(args, 22, f2, p2)
+                    summary.append(f"[{out_idx:02d}/bb{orig_idx:02d}] A27->A603 tex={bb_tex}->{ds3_tex} blend={bb_blend}->{blend} sb={sort_bias:+.1f}")
+                elif aid == 20:
+                    tail_start = 28 if len(args) >= 48 else 23
+                    bb_tex = get_int(args[0], 0) if len(args) > 0 else 0
+                    ds3_tex = tpf_remap.get(bb_tex, bb_tex)
+                    orient = get_int(args[3], 1) if len(args) > 3 else 1
+                    bb_blend = get_int(args[4], 4) if len(args) > 4 else 4
+                    blend = BB_TO_DS3_BLEND.get(bb_blend, bb_blend)
+                    cols = get_int(args[6], 1) if len(args) > 6 else 1
+                    frames = get_int(args[7], 1) if len(args) > 7 else 1
+                    interp = get_int(args[12], 1) if len(args) > 12 else 1
+
+                    f1[0].set("Value", str(orient))
+                    f1[1].set("Value", str(ds3_tex))
+                    f1[3].set("Value", str(blend))
+                    f1[4].set(f"{{{XSI_NS}}}type", "FFXFieldFloat")
+                    f1[4].set("Value", "1.0")
+                    f1[5].set(f"{{{XSI_NS}}}type", "FFXFieldFloat")
+                    f1[5].set("Value", "1.0")
+                    f1[6].set("Value", "0")
+                    f1[7].set("Value", "0")
+                    f1[8].set("Value", str(cols))
+                    f1[9].set("Value", str(frames))
+                    f1[10].set("Value", "1" if interp != 0 else "0")
+                    f1[14].set("Value", "0")
+                    f1[15].set("Value", "0")
+                    f1[16].set("Value", "0")
+
+                    f2 = act.findall("Fields2/FFXField")
+                    p2 = act.findall("Properties2/FFXProperty")
+                    for clr_i in (1, 11, 16, 17, 18, 19):
+                        if len(p1) > clr_i:
+                            set_empty_prop(p1[clr_i], 0, 0)
+                    encode_bb_scalar_or_curve(p1[3], args[1] if len(args) > 1 else {"type": "empty"})
+                    encode_bb_scalar_or_curve(p1[4], args[2] if len(args) > 2 else {"type": "empty"})
+                    col_bm_idx = tail_start + 19
+                    col_bm = get_int(args[col_bm_idx], 0) if len(args) > col_bm_idx else 0
+                    set_empty_prop(p1[6], 19, 7)
+                    encode_bb_rgba_for_ds3_ps(p1[5], p1[7], args[5] if len(args) > 5 else None, col_bm)
+                    if frames > 1 and len(args) > 8 and args[8].get("type") == "int_linear":
+                        encode_bb_scalar_or_curve(p1[20], args[8], is_int_zero=True)
+                    elif frames > 1:
+                        encode_linear64_prop(p1[20], [0.0, eff_life], [0.0, float(frames - 1)], is_int_zero=True)
+                    else:
+                        set_empty_prop(p1[20], 0, 0)
+                    apply_fxr2_tail_to_f2_p2(args, tail_start, f2, p2)
+                    summary.append(f"[{out_idx:02d}/bb{orig_idx:02d}] A20->A603 tex={bb_tex}->{ds3_tex} blend={bb_blend}->{blend} sb={sort_bias:+.1f}")
                 elif aid == 70:
                     a604 = copy.deepcopy(tmpl_a604)
                     bb_tex1, bb_tex2 = get_int(args[1], 0), get_int(args[2], 0)
@@ -2097,34 +2309,46 @@ def translate_fxr2_bytes(
                         and any(abs(get_scalar(tr["args"][i], 0.0)) > 1e-4 for i in range(3, min(6, len(tr["args"]))))
                     )
                     if aid == 108:
-                        bb_mdl = get_int(args[1], 0)
+                        bb_mdl = get_int(args[1], 0) if len(args) > 1 else 0
                         ds3_mdl = flver_remap.get(bb_mdl, bb_mdl)
-                        bb_blend = get_int(args[23], 2)
+                        bb_blend = get_int(args[23], 2) if len(args) > 23 else 2
                         blend = BB_TO_DS3_BLEND.get(bb_blend, bb_blend)
-                        raw_orient = get_int(args[28], 2)
+                        raw_orient = get_int(args[28], 2) if len(args) > 28 else 2
                         orient = 2 if (raw_orient == 4 and tr_has_rot) else raw_orient
                         mf1[0].set("Value", str(orient))
                         mf1[1].set("Value", str(ds3_mdl))
-                        for fi, ai in ((2, 38), (3, 39), (4, 40)):
-                            _set_num_field_elem(mf1[fi], get_scalar(args[ai], 1.0), int_if_exact=(0.0, 1.0))
-                        mf1[5].set("Value", str(get_int(args[41], 0)))
+                        is_compact_108 = (len(args) < 42)
+                        if is_compact_108:
+                            for fi in (2, 3, 4):
+                                _set_num_field_elem(mf1[fi], 1.0, int_if_exact=(0.0, 1.0))
+                            mf1[5].set("Value", "0")
+                        else:
+                            for fi, ai in ((2, 38), (3, 39), (4, 40)):
+                                _set_num_field_elem(mf1[fi], get_scalar(args[ai], 1.0), int_if_exact=(0.0, 1.0))
+                            mf1[5].set("Value", str(get_int(args[41], 0)))
                         mf1[6].set("Value", str(blend))
-                        mf1[7].set("Value", str(get_int(args[17], 1)))
-                        mf1[8].set("Value", str(get_int(args[18], 1)))
+                        mf1[7].set("Value", str(get_int(args[17], 1) if len(args) > 17 else 1))
+                        mf1[8].set("Value", str(get_int(args[18], 1) if len(args) > 18 else 1))
                         for pi, ai in ((0, 3), (1, 4), (2, 5)):
-                            encode_bb_scalar_or_curve(mp1[pi], args[ai])
+                            if ai < len(args):
+                                encode_bb_scalar_or_curve(mp1[pi], args[ai])
                         for pi, ai in ((3, 14), (4, 15), (5, 16)):
-                            encode_scaled_scalar_or_curve(mp1[pi], args[ai], r2d)
+                            if ai < len(args):
+                                encode_scaled_scalar_or_curve(mp1[pi], args[ai], r2d)
                         for pi, ai, sc in ((6, 8, r2d), (7, 9, 1.0), (8, 10, r2d), (9, 11, 1.0), (10, 12, r2d), (11, 13, 1.0)):
-                            if _is_nondefault_prop(args[ai], 0.0 if sc != 1.0 else 1.0):
+                            if ai < len(args) and _is_nondefault_prop(args[ai], 0.0 if sc != 1.0 else 1.0):
                                 encode_scaled_scalar_or_curve(mp1[pi], args[ai], sc)
-                        encode_bb_rgba(mp1[12], args[6])
+                        if len(args) > 6:
+                            encode_bb_rgba(mp1[12], args[6])
                         _attach_rgba_random_s8(mp1[14], args[7] if len(args) > 7 else None)
-                        encode_bb_scalar_or_curve(mp1[15], args[20], is_int_zero=True)
-                        encode_bb_scalar_or_curve(mp1[16], args[19], is_int_zero=True)
-                        apply_fxr2_tail_to_f2_p2(args, 62, mf2, mp2, preserve_f2_end=True)
-                        rgba_arg = args[6]
-                        a_mult = get_scalar(args[63], 1.0) if len(args) > 63 else 1.0
+                        if len(args) > 20:
+                            encode_bb_scalar_or_curve(mp1[15], args[20], is_int_zero=True)
+                        if len(args) > 19:
+                            encode_bb_scalar_or_curve(mp1[16], args[19], is_int_zero=True)
+                        tail_108 = 38 if is_compact_108 else 62
+                        apply_fxr2_tail_to_f2_p2(args, tail_108, mf2, mp2, preserve_f2_end=True)
+                        rgba_arg = args[6] if len(args) > 6 else {"type": "empty"}
+                        a_mult = get_scalar(args[tail_108 + 1], 1.0) if len(args) > (tail_108 + 1) else 1.0
                     else:  # A61 (71 args)
                         bb_mdl = get_int(args[0], 0)
                         ds3_mdl = flver_remap.get(bb_mdl, bb_mdl)
@@ -2215,8 +2439,11 @@ def translate_fxr2_bytes(
                     encode_bb_scalar_or_curve(mp1[5], args[8])
                     encode_bb_rgba(mp1[6], args[16])
                     encode_bb_scalar_or_curve(mp1[8], args[9])
-                    for pi, ai in ((9, 10), (10, 11), (11, 12)):
-                        if _is_nondefault_prop(args[ai], 0.0):
+                    for pi, ai in ((9, 10), (10, 11)):
+                        if len(args) > ai and _is_nondefault_prop(args[ai], 1.0):
+                            encode_bb_scalar_or_curve(mp1[pi], args[ai])
+                    for pi, ai in ((14, 12), (15, 13)):
+                        if len(args) > ai and len(mp1) > pi and _is_nondefault_prop(args[ai], 0.0):
                             encode_bb_scalar_or_curve(mp1[pi], args[ai])
                     if len(mp2) > 0:
                         if len(args) > 20 and args[20].get("type") != "empty":

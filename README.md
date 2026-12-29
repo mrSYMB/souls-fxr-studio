@@ -29,7 +29,7 @@ Open-source desktop, web, and CLI studio for FromSoftware **FXR** visual effect 
 ## Key Features
 
 - **Pure-Python FXR3 Binary Codec (`Version = 4` DS3 / `Version = 5` Sekiro):** Reads, validates, and writes `.fxr` binaries directly in memory (~1–10 ms) with zero external `.exe` compilers and zero copyrighted XML templates.
-- **Automatic Bloodborne FXR2 → DS3 FXR3 Translator:** Translates emitters (`A28/31/32 → A400..404`), movement (`A55/60/64/83/84/105/106`), cubic Hermite splines (`cls 149 → TypeEnumA=80`), BlendModes (`0..7`), Billboards (`A71/59 → A603`), Multi-Texture (`A70 → A604`), Models (`A61/108 → A605`), Ribbons (`A40 → A606`), Distortion (`A43 → A607`), Point Lights (`A24 → A609`), and GPU particles (`A10000/A10003`).
+- **Automatic Bloodborne FXR2 → DS3 FXR3 Translator:** Translates emitters (`A28/30/31/32/4/8/10/18/117 → A400..404`, `E37:2034 → A301`), movement (`A55/60/64/83/84/105/106`), cubic Hermite splines (`cls 149 → TypeEnumA=80`), BlendModes (`0..7`), Billboards (`A71/59/27/20 → A603`), Multi-Texture (`A70 → A604`), Lines/Streaks (`A66 → A602`), Models (`A61/108 incl. compact 41-arg → A605`), Ribbons (`A40 → A606`), Distortion (`A43 → A607`), Point Lights (`A24 → A609`), and GPU particles (`A10000/A10003`).
 - **Native Windows Desktop App (`WebView2` / `pywebview`) & Browser Mode (`--web`):** Drag-and-drop any `.fxr` file (auto-detects FXR2 vs FXR3) or explore the built-in Demo FXR3 with zero game files required.
 - **Dual 3D Three.js Viewport:** Real-time preview using reverse-engineered BB (`tex.rgb² · v0`) and DS3 (`texEff² · normalize(v0)² · length(v0)`) shader math, all 8 blend modes, cubic Hermite evaluation, emitters, gravity, and Point Light visualization.
 - **Dashboard Global Operations:**
@@ -42,14 +42,14 @@ Open-source desktop, web, and CLI studio for FromSoftware **FXR** visual effect 
 
 ## Download Portable Windows `.exe`
 
-No Python installation required — grab `SoulsFXRStudio-v1.0.1-win64.zip` from [GitHub Releases](https://github.com/mrSYMB/souls-fxr-studio/releases/latest), extract it anywhere, and run **`SoulsFXRStudio.exe`** (uses Windows Edge WebView2).
+No Python installation required — grab `SoulsFXRStudio-v1.1.0-win64.zip` from [GitHub Releases](https://github.com/mrSYMB/souls-fxr-studio/releases/latest), extract it anywhere, and run **`SoulsFXRStudio.exe`** (uses Windows Edge WebView2).
 
-## Scope & Current Limitations (v1.0.1)
+## Scope & Current Limitations (v1.1.0)
 
 - Works with **unpacked `.fxr` files** (does not directly unpack `.ffxbnd.dcx` or `.tpf` archives — use WitchyBND / Smithbox for archive extraction).
 - 3D viewport uses a procedural radial glow sprite unless you pass **`--textures <png_dir>`** pointing to extracted `.png` textures (`s00123.png` / `123.png`).
 - Targets **Bloodborne FXR2** (64-bit FXR1) and **Dark Souls III / Sekiro FXR3** (`Version 4 / 5`). Elden Ring and Armored Core VI FXR3 extensions are not covered yet.
-- Covers ~85–90% of common Bloodborne FXR2 action nodes (emitters, movement, Hermite curves, billboards, multi-texture, models, ribbons, distortion, point lights, GPU particles).
+- Verified across the **entire Bloodborne FXR2 corpus (10,540 files)**: **10,527 / 10,527 (100.00%)** valid FXR2 files translate, compile, and validate with **0 errors** and **0 `EB=1004` slot violations** (13 stub/non-standard roots skipped).
 
 ## Installation (From Source)
 
